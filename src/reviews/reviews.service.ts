@@ -5,7 +5,7 @@ import {
 } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 
-import { Booking } from '../bookings/entities/booking.entity';
+import { findLockedCustomerBooking } from '../bookings/booking-access';
 import { toConflictIfUniqueViolation } from '../common/utils/db-errors';
 import { Provider } from '../providers/entities/provider.entity';
 import { CreateReviewDto } from './dto/create-review.dto';
@@ -22,26 +22,17 @@ export class ReviewsService {
   ) {
     try {
       return await this.dataSource.transaction(async (manager) => {
-        const bookingsRepository = manager.getRepository(Booking);
         const reviewsRepository = manager.getRepository(Review);
         const providersRepository = manager.getRepository(Provider);
 
         // Lock the booking so two concurrent review requests for the same
-        // booking cannot both pass the eligibility checks.
-        const booking = await bookingsRepository
-          .createQueryBuilder('booking')
-          .setLock('pessimistic_write')
-          .where('booking.id = :bookingId', { bookingId })
-          .getOne();
-
-        if (!booking) {
-          throw new NotFoundException('Booking not found');
-        }
-
-        // Another customer's booking is indistinguishable from a missing one.
-        if (booking.customerId !== customerId) {
-          throw new NotFoundException('Booking not found');
-        }
+        // booking cannot both pass the eligibility checks. Another customer's
+        // booking is indistinguishable from a missing one (C-01).
+        const booking = await findLockedCustomerBooking(
+          manager,
+          bookingId,
+          customerId,
+        );
 
         if (booking.status !== 'COMPLETED') {
           throw new ConflictException(

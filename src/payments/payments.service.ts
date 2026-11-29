@@ -6,6 +6,11 @@ import {
 import { DataSource } from 'typeorm';
 
 import { OwnershipService } from '../auth/authorization/ownership.service';
+import {
+  assertBookingManagedByProvider,
+  BOOKING_NOT_FOUND,
+  findLockedProviderBooking,
+} from '../bookings/booking-access';
 import { Booking } from '../bookings/entities/booking.entity';
 import { toConflictIfUniqueViolation } from '../common/utils/db-errors';
 import { UpdatePaymentDto } from './dto/update-payment.dto';
@@ -25,7 +30,6 @@ export class PaymentsService {
   ) {
     try {
       return await this.dataSource.transaction(async (manager) => {
-        const bookingsRepository = manager.getRepository(Booking);
         const paymentsRepository = manager.getRepository(Payment);
 
         const provider = await this.ownershipService.getOwnedProvider(
@@ -33,20 +37,12 @@ export class PaymentsService {
           manager,
         );
 
-        const booking = await bookingsRepository
-          .createQueryBuilder('booking')
-          .setLock('pessimistic_write')
-          .where('booking.id = :bookingId', { bookingId })
-          .getOne();
-
-        if (!booking) {
-          throw new NotFoundException('Booking not found');
-        }
-
         // Another provider's booking is indistinguishable from a missing one.
-        if (booking.providerId !== provider.id) {
-          throw new NotFoundException('Booking not found');
-        }
+        const booking = await findLockedProviderBooking(
+          manager,
+          bookingId,
+          provider.id,
+        );
 
         if (booking.status !== 'COMPLETED') {
           throw new ConflictException(
@@ -113,12 +109,10 @@ export class PaymentsService {
     });
 
     if (!booking) {
-      throw new NotFoundException('Booking not found');
+      throw new NotFoundException(BOOKING_NOT_FOUND);
     }
 
-    if (booking.providerId !== provider.id) {
-      throw new NotFoundException('Booking not found');
-    }
+    assertBookingManagedByProvider(booking, provider.id);
 
     const payment = await paymentsRepository.findOne({
       where: { bookingId: booking.id },

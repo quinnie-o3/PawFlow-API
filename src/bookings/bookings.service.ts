@@ -22,6 +22,13 @@ import { ProviderWorkingHour } from '../providers/entities/provider-working-hour
 import { Provider } from '../providers/entities/provider.entity';
 import { assertProviderCanConfirmBookings } from '../providers/provider-lifecycle.policy';
 import { Service } from '../services/entities/service.entity';
+import {
+  assertBookingManagedByProvider,
+  assertBookingOwnedByCustomer,
+  BOOKING_NOT_FOUND,
+  findLockedCustomerBooking,
+  findLockedProviderBooking,
+} from './booking-access';
 import { fingerprintCreateBookingRequest } from './booking-idempotency';
 import { CancelBookingDto } from './dto/cancel-booking.dto';
 import { CreateBookingDto } from './dto/create-booking.dto';
@@ -168,7 +175,7 @@ export class BookingsService {
     });
 
     if (!booking) {
-      throw new NotFoundException('Booking not found');
+      throw new NotFoundException(BOOKING_NOT_FOUND);
     }
 
     return booking;
@@ -369,12 +376,10 @@ export class BookingsService {
     });
 
     if (!booking) {
-      throw new NotFoundException('Booking not found');
+      throw new NotFoundException(BOOKING_NOT_FOUND);
     }
 
-    if (booking.customerId !== customerId) {
-      throw new NotFoundException('Booking not found');
-    }
+    assertBookingOwnedByCustomer(booking, customerId);
 
     return booking;
   }
@@ -399,10 +404,10 @@ export class BookingsService {
       .getOne();
 
     if (!booking) {
-      throw new NotFoundException('Booking not found');
+      throw new NotFoundException(BOOKING_NOT_FOUND);
     }
 
-    this.assertProviderCanManageBooking(booking, providerId);
+    assertBookingManagedByProvider(booking, providerId);
 
     return booking;
   }
@@ -416,12 +421,11 @@ export class BookingsService {
       const bookingsRepository = manager.getRepository(Booking);
       const bookingLogsRepository =
         manager.getRepository(BookingStatusLog);
-      const booking = await this.findLockedBooking(
+      const booking = await findLockedProviderBooking(
         manager,
         bookingId,
+        providerId,
       );
-
-      this.assertProviderCanManageBooking(booking, providerId);
       await this.assertProviderCanConfirm(manager, providerId);
       this.assertPendingConfirmation(booking);
 
@@ -461,9 +465,11 @@ export class BookingsService {
       const bookingLogsRepository =
         manager.getRepository(BookingStatusLog);
       const slotsRepository = manager.getRepository(AvailabilitySlot);
-      const booking = await this.findLockedBooking(manager, bookingId);
-
-      this.assertCustomerOwnsBooking(booking, customerId);
+      const booking = await findLockedCustomerBooking(
+        manager,
+        bookingId,
+        customerId,
+      );
       const oldStatus = this.getCancellableStatus(booking);
       const slot = await this.findLockedSlot(manager, booking.slotId);
 
@@ -510,12 +516,11 @@ export class BookingsService {
       const bookingLogsRepository =
         manager.getRepository(BookingStatusLog);
       const slotsRepository = manager.getRepository(AvailabilitySlot);
-      const booking = await this.findLockedBooking(
+      const booking = await findLockedProviderBooking(
         manager,
         bookingId,
+        providerId,
       );
-
-      this.assertProviderCanManageBooking(booking, providerId);
       this.assertPendingConfirmation(booking);
 
       const slot = await this.findLockedSlot(manager, booking.slotId);
@@ -581,9 +586,11 @@ export class BookingsService {
       const bookingsRepository = manager.getRepository(Booking);
       const bookingLogsRepository =
         manager.getRepository(BookingStatusLog);
-      const booking = await this.findLockedBooking(manager, bookingId);
-
-      this.assertProviderCanManageBooking(booking, providerId);
+      const booking = await findLockedProviderBooking(
+        manager,
+        bookingId,
+        providerId,
+      );
       this.assertConfirmedBooking(booking);
 
       booking.status = newStatus;
@@ -648,24 +655,6 @@ export class BookingsService {
     });
   }
 
-  private async findLockedBooking(
-    manager: EntityManager,
-    bookingId: string,
-  ): Promise<Booking> {
-    const booking = await manager
-      .getRepository(Booking)
-      .createQueryBuilder('booking')
-      .setLock('pessimistic_write')
-      .where('booking.id = :bookingId', { bookingId })
-      .getOne();
-
-    if (!booking) {
-      throw new NotFoundException('Booking not found');
-    }
-
-    return booking;
-  }
-
   /**
    * P2-09A: only an APPROVED provider (owner or active staff) may confirm.
    *
@@ -689,26 +678,6 @@ export class BookingsService {
     }
 
     assertProviderCanConfirmBookings(provider);
-  }
-
-  // C-01: another provider's or customer's booking is indistinguishable
-  // from a missing one. Role and staff-association failures remain 403.
-  private assertProviderCanManageBooking(
-    booking: Booking,
-    providerId: string,
-  ): void {
-    if (booking.providerId !== providerId) {
-      throw new NotFoundException('Booking not found');
-    }
-  }
-
-  private assertCustomerOwnsBooking(
-    booking: Booking,
-    customerId: string,
-  ): void {
-    if (booking.customerId !== customerId) {
-      throw new NotFoundException('Booking not found');
-    }
   }
 
   private assertPendingConfirmation(booking: Booking): void {

@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { DataSource, In } from 'typeorm';
 
+import { findLockedCustomerBooking } from '../bookings/booking-access';
 import { Booking } from '../bookings/entities/booking.entity';
 import { CreateComplaintDto } from './dto/create-complaint.dto';
 import { Complaint } from './entities/complaint.entity';
@@ -38,18 +39,13 @@ export class ComplaintsService {
     dto: CreateComplaintDto,
   ) {
     return this.dataSource.transaction(async (manager) => {
-      const booking = await manager
-        .getRepository(Booking)
-        .createQueryBuilder('booking')
-        .setLock('pessimistic_write')
-        .where('booking.id = :bookingId', { bookingId })
-        .getOne();
-
       // C-01: another customer's booking is indistinguishable from a
       // missing one.
-      if (!booking || booking.customerId !== customerId) {
-        throw new NotFoundException('Booking not found');
-      }
+      const booking = await findLockedCustomerBooking(
+        manager,
+        bookingId,
+        customerId,
+      );
 
       if (!COMPLAINT_ELIGIBLE_BOOKING_STATUSES.includes(booking.status)) {
         throw new ConflictException(
