@@ -12,6 +12,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import * as bcrypt from 'bcrypt';
 import { DataSource, EntityManager, IsNull, MoreThan, Repository } from 'typeorm';
 
+import { isUniqueViolation } from '../common/utils/db-errors';
 import { User } from '../users/entities/user.entity';
 import {
   accessTokenTtlSeconds,
@@ -107,7 +108,7 @@ export class AuthService {
         return this.insertSession(manager, user, client);
       });
     } catch (error: unknown) {
-      if (this.isDuplicateEmailError(error)) {
+      if (isUniqueViolation(error)) {
         throw new ConflictException('Email is already registered');
       }
       throw error;
@@ -422,14 +423,5 @@ export class AuthService {
       createdAt: user.createdAt,
       updatedAt: user.updatedAt,
     };
-  }
-
-  private isDuplicateEmailError(error: unknown): boolean {
-    return (
-      typeof error === 'object' &&
-      error !== null &&
-      'code' in error &&
-      error.code === '23505'
-    );
   }
 }

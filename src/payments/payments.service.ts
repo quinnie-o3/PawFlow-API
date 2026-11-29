@@ -3,10 +3,11 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { DataSource, QueryFailedError } from 'typeorm';
+import { DataSource } from 'typeorm';
 
 import { OwnershipService } from '../auth/authorization/ownership.service';
 import { Booking } from '../bookings/entities/booking.entity';
+import { toConflictIfUniqueViolation } from '../common/utils/db-errors';
 import { UpdatePaymentDto } from './dto/update-payment.dto';
 import { Payment } from './entities/payment.entity';
 
@@ -88,17 +89,10 @@ export class PaymentsService {
     } catch (error) {
       // The booking row lock prevents normal endpoint races, but the database
       // UNIQUE constraint remains the final guard against duplicate records.
-      if (error instanceof QueryFailedError) {
-        const driverError = error.driverError as { code?: string };
-
-        if (driverError.code === '23505') {
-          throw new ConflictException(
-            'A payment record already exists for this booking',
-          );
-        }
-      }
-
-      throw error;
+      throw toConflictIfUniqueViolation(
+        error,
+        'A payment record already exists for this booking',
+      );
     }
   }
 

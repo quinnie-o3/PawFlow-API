@@ -12,6 +12,7 @@ import {
   buildPaginationMeta,
   toPageOffset,
 } from '../common/utils/public-search.util';
+import { toConflictIfUniqueViolation } from '../common/utils/db-errors';
 import { assertStartTimeBeforeEndTime } from '../common/utils/time-of-day.util';
 import { ProviderWorkingHour } from '../providers/entities/provider-working-hour.entity';
 import { Provider } from '../providers/entities/provider.entity';
@@ -102,18 +103,10 @@ export class AvailabilityService {
         },
       );
     } catch (error) {
-      if (
-        typeof error === 'object' &&
-        error !== null &&
-        'code' in error &&
-        error.code === '23505'
-      ) {
-        throw new ConflictException(
-          'An identical availability slot already exists',
-        );
-      }
-
-      throw error;
+      throw toConflictIfUniqueViolation(
+        error,
+        'An identical availability slot already exists',
+      );
     }
   }
 
@@ -234,18 +227,10 @@ export class AvailabilityService {
         },
       );
     } catch (error) {
-      if (
-        typeof error === 'object' &&
-        error !== null &&
-        'code' in error &&
-        error.code === '23505'
-      ) {
-        throw new ConflictException(
-          'An identical availability slot already exists',
-        );
-      }
-
-      throw error;
+      throw toConflictIfUniqueViolation(
+        error,
+        'An identical availability slot already exists',
+      );
     }
   }
 

@@ -3,8 +3,9 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { DataSource, QueryFailedError } from 'typeorm';
+import { DataSource } from 'typeorm';
 
+import { toConflictIfUniqueViolation } from '../common/utils/db-errors';
 import { PetType } from '../pets/entities/pet-type.entity';
 import { ServiceCategory } from '../services/entities/service-category.entity';
 import { type AdminActivityAction } from './admin-activity-log.constants';
@@ -69,8 +70,7 @@ export class AdminMasterDataService {
         return this.toServiceCategoryResponse(savedCategory);
       });
     } catch (error) {
-      this.rethrowUniqueNameConflict(error, 'Service category name already exists');
-      throw error;
+      throw toConflictIfUniqueViolation(error, 'Service category name already exists');
     }
   }
 
@@ -122,8 +122,7 @@ export class AdminMasterDataService {
         return this.toServiceCategoryResponse(savedCategory);
       });
     } catch (error) {
-      this.rethrowUniqueNameConflict(error, 'Service category name already exists');
-      throw error;
+      throw toConflictIfUniqueViolation(error, 'Service category name already exists');
     }
   }
 
@@ -190,8 +189,7 @@ export class AdminMasterDataService {
         return this.toPetTypeResponse(savedPetType);
       });
     } catch (error) {
-      this.rethrowUniqueNameConflict(error, 'Pet type name already exists');
-      throw error;
+      throw toConflictIfUniqueViolation(error, 'Pet type name already exists');
     }
   }
 
@@ -235,8 +233,7 @@ export class AdminMasterDataService {
         return this.toPetTypeResponse(savedPetType);
       });
     } catch (error) {
-      this.rethrowUniqueNameConflict(error, 'Pet type name already exists');
-      throw error;
+      throw toConflictIfUniqueViolation(error, 'Pet type name already exists');
     }
   }
 
@@ -340,16 +337,6 @@ export class AdminMasterDataService {
 
       return this.toPetTypeResponse(savedPetType);
     });
-  }
-
-  private rethrowUniqueNameConflict(error: unknown, message: string): void {
-    if (error instanceof QueryFailedError) {
-      const driverError = error.driverError as { code?: string };
-
-      if (driverError.code === '23505') {
-        throw new ConflictException(message);
-      }
-    }
   }
 
   private toServiceCategoryResponse(category: ServiceCategory) {

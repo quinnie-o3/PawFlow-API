@@ -21,6 +21,7 @@ import {
   slotFitsWorkingHours,
 } from '../availability/slot-eligibility';
 import { Booking } from '../bookings/entities/booking.entity';
+import { toConflictIfUniqueViolation } from '../common/utils/db-errors';
 import {
   assertStartTimeBeforeEndTime,
   parseTimeOfDayToSeconds,
@@ -127,18 +128,10 @@ export class ProvidersService {
         },
       );
     } catch (error) {
-      if (
-        typeof error === 'object' &&
-        error !== null &&
-        'code' in error &&
-        error.code === '23505'
-      ) {
-        throw new ConflictException(
-          'Provider profile already exists for this account',
-        );
-      }
-
-      throw error;
+      throw toConflictIfUniqueViolation(
+        error,
+        'Provider profile already exists for this account',
+      );
     }
   }
 
@@ -270,18 +263,10 @@ export class ProvidersService {
         },
       );
     } catch (error) {
-      if (
-        typeof error === 'object' &&
-        error !== null &&
-        'code' in error &&
-        error.code === '23505'
-      ) {
-        throw new ConflictException(
-          'This user is already associated with a provider',
-        );
-      }
-
-      throw error;
+      throw toConflictIfUniqueViolation(
+        error,
+        'This user is already associated with a provider',
+      );
     }
   }
 
@@ -532,18 +517,10 @@ export class ProvidersService {
       return workingHoursRepository.save(workingHour);
     });
   } catch (error) {
-    if (
-      typeof error === 'object' &&
-      error !== null &&
-      'code' in error &&
-      error.code === '23505'
-    ) {
-      throw new ConflictException(
-        'This working-hour entry already exists',
-      );
-    }
-
-    throw error;
+    throw toConflictIfUniqueViolation(
+      error,
+      'This working-hour entry already exists',
+    );
   }
 }
 
@@ -640,18 +617,10 @@ async updateMyWorkingHour(
       );
     });
   } catch (error) {
-    if (
-      typeof error === 'object' &&
-      error !== null &&
-      'code' in error &&
-      error.code === '23505'
-    ) {
-      throw new ConflictException(
-        'This working-hour entry already exists',
-      );
-    }
-
-    throw error;
+    throw toConflictIfUniqueViolation(
+      error,
+      'This working-hour entry already exists',
+    );
   }
 }
 

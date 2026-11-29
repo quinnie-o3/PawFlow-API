@@ -3,9 +3,10 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { DataSource, QueryFailedError } from 'typeorm';
+import { DataSource } from 'typeorm';
 
 import { Booking } from '../bookings/entities/booking.entity';
+import { toConflictIfUniqueViolation } from '../common/utils/db-errors';
 import { Provider } from '../providers/entities/provider.entity';
 import { CreateReviewDto } from './dto/create-review.dto';
 import { Review } from './entities/review.entity';
@@ -111,19 +112,10 @@ export class ReviewsService {
     } catch (error) {
       // Database UNIQUE(booking_id) is the final protection against
       // duplicate reviews.
-      if (error instanceof QueryFailedError) {
-        const driverError = error.driverError as {
-          code?: string;
-        };
-
-        if (driverError.code === '23505') {
-          throw new ConflictException(
-            'A review has already been submitted for this booking',
-          );
-        }
-      }
-
-      throw error;
+      throw toConflictIfUniqueViolation(
+        error,
+        'A review has already been submitted for this booking',
+      );
     }
   }
 
