@@ -20,6 +20,7 @@ import {
   findOverlappingWorkingInterval,
   slotFitsWorkingHours,
 } from '../availability/slot-eligibility';
+import { ACTIVE_BOOKING_STATUSES } from '../bookings/booking-status';
 import { Booking } from '../bookings/entities/booking.entity';
 import { toConflictIfUniqueViolation } from '../common/utils/db-errors';
 import {
@@ -40,11 +41,6 @@ import { Provider } from './entities/provider.entity';
 import { CreateProviderWorkingHourDto } from './dto/create-provider-working-hour.dto';
 import { UpdateProviderWorkingHourDto } from './dto/update-provider-working-hour.dto';
 import { ProviderWorkingHour } from './entities/provider-working-hour.entity';
-
-const ACTIVE_BOOKING_STATUSES: Booking['status'][] = [
-  'PENDING_CONFIRMATION',
-  'CONFIRMED',
-];
 
 @Injectable()
 export class ProvidersService {
@@ -747,7 +743,7 @@ private async assertScheduleChangeKeepsActiveBookings(
   const activeBookings = await manager.getRepository(Booking).find({
     where: {
       providerId,
-      status: In(ACTIVE_BOOKING_STATUSES),
+      status: In([...ACTIVE_BOOKING_STATUSES]),
       slot: { slotDate: MoreThanOrEqual(captureSchedulingClock().today) },
     },
     relations: { slot: true },

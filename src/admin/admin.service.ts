@@ -105,7 +105,7 @@ export class AdminService {
       .orderBy('provider.createdAt', 'DESC')
       .getMany();
 
-    return providers.map((provider) => this.toSafeResponse(provider));
+    return providers.map((provider) => this.toSafeProviderResponse(provider));
   }
 
   async getProviderById(providerId: string) {
@@ -118,7 +118,7 @@ export class AdminService {
       throw new NotFoundException('Provider not found');
     }
 
-    return this.toSafeResponse(provider);
+    return this.toSafeProviderResponse(provider);
   }
 
   approveProvider(adminUserId: string, providerId: string) {
@@ -353,7 +353,7 @@ export class AdminService {
         .where('provider.id = :providerId', { providerId })
         .getOneOrFail();
 
-      return this.toSafeResponse(updatedProvider);
+      return this.toSafeProviderResponse(updatedProvider);
     });
   }
 
@@ -549,7 +549,7 @@ export class AdminService {
       ]);
   }
 
-  private toSafeResponse(provider: Provider): ProviderAdminResponse {
+  private toSafeProviderResponse(provider: Provider): ProviderAdminResponse {
     return {
       id: provider.id,
       businessName: provider.businessName,

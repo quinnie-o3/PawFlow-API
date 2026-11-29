@@ -29,6 +29,10 @@ import {
   findLockedCustomerBooking,
   findLockedProviderBooking,
 } from './booking-access';
+import {
+  type ActiveBookingStatus,
+  isActiveBookingStatus,
+} from './booking-status';
 import { fingerprintCreateBookingRequest } from './booking-idempotency';
 import { CancelBookingDto } from './dto/cancel-booking.dto';
 import { CreateBookingDto } from './dto/create-booking.dto';
@@ -696,13 +700,8 @@ export class BookingsService {
     }
   }
 
-  private getCancellableStatus(
-    booking: Booking,
-  ): 'PENDING_CONFIRMATION' | 'CONFIRMED' {
-    if (
-      booking.status !== 'PENDING_CONFIRMATION' &&
-      booking.status !== 'CONFIRMED'
-    ) {
+  private getCancellableStatus(booking: Booking): ActiveBookingStatus {
+    if (!isActiveBookingStatus(booking.status)) {
       throw new ConflictException(
         'Only pending confirmation or confirmed bookings can be cancelled',
       );

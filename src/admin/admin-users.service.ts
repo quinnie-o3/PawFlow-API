@@ -57,7 +57,7 @@ export class AdminUsersService {
       .orderBy('user.createdAt', 'DESC')
       .getMany();
 
-    return users.map((user) => this.toSafeResponse(user));
+    return users.map((user) => this.toSafeUserResponse(user));
   }
 
   async getUserById(userId: string) {
@@ -70,7 +70,7 @@ export class AdminUsersService {
       throw new NotFoundException('User not found');
     }
 
-    return this.toSafeResponse(user);
+    return this.toSafeUserResponse(user);
   }
 
   suspendUser(adminUserId: string, userId: string) {
@@ -168,7 +168,7 @@ export class AdminUsersService {
         .where('user.id = :userId', { userId })
         .getOneOrFail();
 
-      return this.toSafeResponse(updatedUser);
+      return this.toSafeUserResponse(updatedUser);
     });
   }
 
@@ -187,7 +187,7 @@ export class AdminUsersService {
       ]);
   }
 
-  private toSafeResponse(user: User): AdminUserResponse {
+  private toSafeUserResponse(user: User): AdminUserResponse {
     return {
       id: user.id,
       fullName: user.fullName,

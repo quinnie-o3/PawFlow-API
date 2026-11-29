@@ -8,6 +8,7 @@ import { EntityManager, Repository } from 'typeorm';
 
 import { OwnershipService } from '../auth/authorization/ownership.service';
 import { AvailabilitySlot } from '../availability/entities/availability-slot.entity';
+import { ACTIVE_BOOKING_STATUSES } from '../bookings/booking-status';
 import {
   captureSchedulingClock,
   SLOT_NOT_ENDED_SQL,
@@ -328,7 +329,7 @@ export class ServicesService {
       )
       .andWhere(
         'EXISTS (SELECT 1 FROM bookings booking WHERE booking.slot_id = slot.id AND booking.status IN (:...activeStatuses))',
-        { activeStatuses: ['PENDING_CONFIRMATION', 'CONFIRMED'] },
+        { activeStatuses: [...ACTIVE_BOOKING_STATUSES] },
       )
       .getCount();
 

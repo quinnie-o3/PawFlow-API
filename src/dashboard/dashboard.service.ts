@@ -5,6 +5,7 @@ import {
 import { DataSource } from 'typeorm';
 
 import { OwnershipService } from '../auth/authorization/ownership.service';
+import type { BookingStatus } from '../bookings/booking-status';
 import { Booking } from '../bookings/entities/booking.entity';
 import { addCalendarDays } from '../common/utils/calendar-date.util';
 import { Payment } from '../payments/entities/payment.entity';
@@ -12,14 +13,6 @@ import { Review } from '../reviews/entities/review.entity';
 import { DashboardQueryDto } from './dto/dashboard-query.dto';
 import { DashboardDssService } from './dashboard-dss.service';
 import { roundToTwoDecimals, toSafeNumber } from './dashboard-metrics.util';
-
-type BookingStatus =
-  | 'PENDING_CONFIRMATION'
-  | 'CONFIRMED'
-  | 'REJECTED'
-  | 'COMPLETED'
-  | 'CANCELLED'
-  | 'NO_SHOW';
 
 type BookingVolumeByStatus = Record<BookingStatus, number> & {
   total: number;
