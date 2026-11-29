@@ -9,6 +9,10 @@ import {
   tokenizeSearchKeyword,
   toPageOffset,
 } from '../common/utils/public-search.util';
+import {
+  andWherePublicOffer,
+  andWherePublicProvider,
+} from '../common/utils/public-visibility.util';
 import { Service } from '../services/entities/service.entity';
 import {
   type PublicProviderSearchQueryDto,
@@ -131,14 +135,15 @@ export class PublicProvidersService {
       const param = `keyword${index}`;
       const offer = `keywordOffer${index}`;
       const category = `keywordCategory${index}`;
-      const matchingOffer = builder
-        .subQuery()
-        .select('1')
-        .from(Service, offer)
-        .innerJoin(`${offer}.category`, category)
-        .where(`${offer}.providerId = provider.id`)
-        .andWhere(`${offer}.status = :activeStatus`)
-        .andWhere(`${category}.status = :activeStatus`)
+      const matchingOffer = andWherePublicOffer(
+        builder
+          .subQuery()
+          .select('1')
+          .from(Service, offer)
+          .innerJoin(`${offer}.category`, category)
+          .where(`${offer}.providerId = provider.id`),
+        { service: offer, category },
+      )
         .andWhere(
           `(${offer}.name ILIKE :${param} OR ${offer}.description ILIKE :${param} OR ${category}.name ILIKE :${param})`,
         )
@@ -223,15 +228,16 @@ export class PublicProvidersService {
 
   /** APPROVED providers left-joined to the summary of their public offers. */
   private createVisibleProviderQuery(offerFilters: OfferFilters) {
-    return this.providersRepository
-      .createQueryBuilder('provider')
-      .setParameters({ approvedStatus: 'APPROVED', activeStatus: 'ACTIVE' })
-      .leftJoin(
-        (subQuery) => this.buildOfferSummary(subQuery, offerFilters),
-        'offers',
-        'offers.provider_id = provider.id',
-      )
-      .where('provider.approvalStatus = :approvedStatus');
+    return andWherePublicProvider(
+      this.providersRepository
+        .createQueryBuilder('provider')
+        .leftJoin(
+          (subQuery) => this.buildOfferSummary(subQuery, offerFilters),
+          'offers',
+          'offers.provider_id = provider.id',
+        ),
+      'provider',
+    );
   }
 
   /** Explicit public projection: owner, phone and approval metadata are never selected. */
@@ -280,9 +286,11 @@ export class PublicProvidersService {
       .addSelect('MIN(offer.price)', 'min_price')
       .addSelect('MAX(offer.price)', 'max_price')
       .from(Service, 'offer')
-      .innerJoin('offer.category', 'offerCategory')
-      .where('offer.status = :activeStatus')
-      .andWhere('offerCategory.status = :activeStatus');
+      .innerJoin('offer.category', 'offerCategory');
+    andWherePublicOffer(subQuery, {
+      service: 'offer',
+      category: 'offerCategory',
+    });
 
     if (query.categoryId !== undefined) {
       subQuery.andWhere('offer.categoryId = :categoryId', {

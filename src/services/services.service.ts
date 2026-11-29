@@ -19,6 +19,7 @@ import {
   tokenizeSearchKeyword,
   toPageOffset,
 } from '../common/utils/public-search.util';
+import { andWherePublicCatalog } from '../common/utils/public-visibility.util';
 import { assertProviderCanManageResources } from '../providers/provider-lifecycle.policy';
 import { CreateServiceDto } from './dto/create-service.dto';
 import {
@@ -78,6 +79,12 @@ interface PublicServiceSearchRow {
   providerRatingAvg: string;
   providerRatingCount: number;
 }
+
+const PUBLIC_CATALOG_ALIASES = {
+  service: 'service',
+  provider: 'provider',
+  category: 'category',
+} as const;
 
 /**
  * Whitelisted ORDER BY clauses. Every mode ends with the unique service ID,
@@ -381,54 +388,36 @@ export class ServicesService {
     return category;
   }
   async getPublicServices() {
-  return this.servicesRepository
-    .createQueryBuilder('service')
-    .innerJoinAndSelect('service.provider', 'provider')
-    .innerJoinAndSelect('service.category', 'category')
-    .where('service.status = :serviceStatus', {
-      serviceStatus: 'ACTIVE',
-    })
-    .andWhere('provider.approvalStatus = :approvalStatus', {
-      approvalStatus: 'APPROVED',
-    })
-    .andWhere('category.status = :categoryStatus', {
-      categoryStatus: 'ACTIVE',
-    })
-    .orderBy('service.createdAt', 'DESC')
-    .addOrderBy('service.id', 'DESC')
-    .getMany()
-    .then((services) =>
-      services.map((service) => this.toPublicServiceResponse(service)),
-    );
-}
+    const services = await this.createPublicServiceQuery()
+      .orderBy('service.createdAt', 'DESC')
+      .addOrderBy('service.id', 'DESC')
+      .getMany();
 
-async getPublicServiceById(serviceId: string) {
-  const service = await this.servicesRepository
-    .createQueryBuilder('service')
-    .innerJoinAndSelect('service.provider', 'provider')
-    .innerJoinAndSelect('service.category', 'category')
-    .where('service.id = :serviceId', {
-      serviceId,
-    })
-    .andWhere('service.status = :serviceStatus', {
-      serviceStatus: 'ACTIVE',
-    })
-    .andWhere('provider.approvalStatus = :approvalStatus', {
-      approvalStatus: 'APPROVED',
-    })
-    .andWhere('category.status = :categoryStatus', {
-      categoryStatus: 'ACTIVE',
-    })
-    .getOne();
-
-  if (!service) {
-    throw new NotFoundException(
-      'Public service not found',
-    );
+    return services.map((service) => this.toPublicServiceResponse(service));
   }
 
-  return this.toPublicServiceResponse(service);
-}
+  async getPublicServiceById(serviceId: string) {
+    const service = await this.createPublicServiceQuery()
+      .andWhere('service.id = :serviceId', { serviceId })
+      .getOne();
+
+    if (!service) {
+      throw new NotFoundException('Public service not found');
+    }
+
+    return this.toPublicServiceResponse(service);
+  }
+
+  /** Publicly visible services with their provider and category loaded. */
+  private createPublicServiceQuery() {
+    return andWherePublicCatalog(
+      this.servicesRepository
+        .createQueryBuilder('service')
+        .innerJoinAndSelect('service.provider', 'provider')
+        .innerJoinAndSelect('service.category', 'category'),
+      PUBLIC_CATALOG_ALIASES,
+    );
+  }
 
   /**
    * Public, paginated service discovery (`GET /services/public/search`).
@@ -441,19 +430,13 @@ async getPublicServiceById(serviceId: string) {
   async searchPublicServices(
     query: PublicServiceSearchQueryDto,
   ): Promise<PaginatedResult<PublicServiceResponse, PublicServiceSearchEcho>> {
-    const builder = this.servicesRepository
-      .createQueryBuilder('service')
-      .innerJoin('service.provider', 'provider')
-      .innerJoin('service.category', 'category')
-      .where('service.status = :serviceStatus', {
-        serviceStatus: 'ACTIVE',
-      })
-      .andWhere('provider.approvalStatus = :approvalStatus', {
-        approvalStatus: 'APPROVED',
-      })
-      .andWhere('category.status = :categoryStatus', {
-        categoryStatus: 'ACTIVE',
-      });
+    const builder = andWherePublicCatalog(
+      this.servicesRepository
+        .createQueryBuilder('service')
+        .innerJoin('service.provider', 'provider')
+        .innerJoin('service.category', 'category'),
+      PUBLIC_CATALOG_ALIASES,
+    );
 
     tokenizeSearchKeyword(query.q).forEach((term, index) => {
       const param = `keyword${index}`;

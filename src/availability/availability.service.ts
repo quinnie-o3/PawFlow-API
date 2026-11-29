@@ -8,11 +8,12 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 
 import { OwnershipService } from '../auth/authorization/ownership.service';
+import { toConflictIfUniqueViolation } from '../common/utils/db-errors';
 import {
   buildPaginationMeta,
   toPageOffset,
 } from '../common/utils/public-search.util';
-import { toConflictIfUniqueViolation } from '../common/utils/db-errors';
+import { andWherePublicCatalog } from '../common/utils/public-visibility.util';
 import { assertStartTimeBeforeEndTime } from '../common/utils/time-of-day.util';
 import { ProviderWorkingHour } from '../providers/entities/provider-working-hour.entity';
 import { Provider } from '../providers/entities/provider.entity';
@@ -621,7 +622,7 @@ async getPublicSlotById(slotId: string, now: Date = new Date()) {
 private createBookableSlotQuery(now: Date) {
   const clock = captureSchedulingClock(now);
 
-  return this.availabilitySlotsRepository
+  const builder = this.availabilitySlotsRepository
     .createQueryBuilder('slot')
     .innerJoinAndSelect('slot.provider', 'provider')
     .innerJoinAndSelect('slot.service', 'service')
@@ -633,16 +634,13 @@ private createBookableSlotQuery(now: Date) {
     .andWhere(SLOT_NOT_STARTED_SQL, {
       today: clock.today,
       currentTime: clock.timeOfDay,
-    })
-    .andWhere('provider.approvalStatus = :approvalStatus', {
-      approvalStatus: 'APPROVED',
-    })
-    .andWhere('service.status = :serviceStatus', {
-      serviceStatus: 'ACTIVE',
-    })
-    .andWhere('category.status = :categoryStatus', {
-      categoryStatus: 'ACTIVE',
-    })
+    });
+
+  return andWherePublicCatalog(builder, {
+    service: 'service',
+    provider: 'provider',
+    category: 'category',
+  })
     .andWhere(SLOT_WITHIN_WORKING_HOURS_SQL)
     .andWhere(SLOT_COVERS_SERVICE_DURATION_SQL);
 }

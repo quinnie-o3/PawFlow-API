@@ -7,6 +7,7 @@ import { DataSource } from 'typeorm';
 
 import { findLockedCustomerBooking } from '../bookings/booking-access';
 import { toConflictIfUniqueViolation } from '../common/utils/db-errors';
+import { PUBLIC_PROVIDER_APPROVAL_STATUS } from '../common/utils/public-visibility.util';
 import { Provider } from '../providers/entities/provider.entity';
 import { CreateReviewDto } from './dto/create-review.dto';
 import { Review } from './entities/review.entity';
@@ -129,7 +130,10 @@ export class ReviewsService {
     // SUSPENDED and missing providers share one 404 so the response does not
     // reveal whether a non-approved provider exists.
     const provider = await providersRepository.findOne({
-      where: { id: providerId, approvalStatus: 'APPROVED' },
+      where: {
+        id: providerId,
+        approvalStatus: PUBLIC_PROVIDER_APPROVAL_STATUS,
+      },
     });
 
     if (!provider) {
