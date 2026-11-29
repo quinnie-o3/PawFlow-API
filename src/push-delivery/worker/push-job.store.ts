@@ -1,7 +1,11 @@
 import type { DataSource } from 'typeorm';
 
 import type { DeviceFinalOutcome } from '../entities/notification-push-send.entity';
-import type { ClaimedJob, DeviceOutcomeRecord, RecordResult } from './delivery-job.types';
+import type {
+  ClaimedJob,
+  DeviceOutcomeRecord,
+  RecordResult,
+} from './delivery-job.types';
 
 /** Returns the instant every comparison uses: null = the database clock (production default; one authority for all instances). */
 export type PushClock = () => Date | null;
@@ -18,7 +22,13 @@ interface ClaimRow {
 
 /** TypeORM returns [rows, rowCount] for UPDATE/DELETE and rows otherwise. */
 function rowsOf<T>(result: unknown): T[] {
-  if (Array.isArray(result) && result.length === 2 && Array.isArray(result[0]) && typeof result[1] === 'number') return result[0] as T[];
+  if (
+    Array.isArray(result) &&
+    result.length === 2 &&
+    Array.isArray(result[0]) &&
+    typeof result[1] === 'number'
+  )
+    return result[0] as T[];
   return (Array.isArray(result) ? result : []) as T[];
 }
 
@@ -54,7 +64,11 @@ export class PushJobStore {
    * number of workers can claim concurrently without blocking or
    * double-claiming. attempt_count += 1 per claim.
    */
-  async claim(workerId: string, limit: number, leaseSeconds: number): Promise<ClaimedJob[]> {
+  async claim(
+    workerId: string,
+    limit: number,
+    leaseSeconds: number,
+  ): Promise<ClaimedJob[]> {
     const result = await this.dataSource.query(
       `WITH t AS (SELECT COALESCE($1::timestamptz, now()) AS now),
             due AS (
@@ -87,7 +101,10 @@ export class PushJobStore {
   }
 
   /** Extends the leases this worker still holds; returns the job ids whose lease was renewed. */
-  async renew(jobs: Pick<ClaimedJob, 'id' | 'leaseToken'>[], leaseSeconds: number): Promise<Set<string>> {
+  async renew(
+    jobs: Pick<ClaimedJob, 'id' | 'leaseToken'>[],
+    leaseSeconds: number,
+  ): Promise<Set<string>> {
     if (jobs.length === 0) return new Set();
     const result = await this.dataSource.query(
       `UPDATE notification_deliveries d
@@ -95,24 +112,49 @@ export class PushJobStore {
          FROM unnest($1::bigint[], $2::text[]) AS h(id, token)
         WHERE d.id = h.id AND d.lease_owner = h.token AND d.status = 'PROCESSING'
        RETURNING d.id::text AS id`,
-      [jobs.map((j) => j.id), jobs.map((j) => j.leaseToken), this.now(), leaseSeconds],
+      [
+        jobs.map((j) => j.id),
+        jobs.map((j) => j.leaseToken),
+        this.now(),
+        leaseSeconds,
+      ],
     );
     return new Set(rowsOf<{ id: string }>(result).map((r) => r.id));
   }
 
   /** PROCESSING -> DONE (fenced). */
-  async complete(job: Pick<ClaimedJob, 'id' | 'leaseToken'>, category: string | null, code: string | null): Promise<boolean> {
-    return this.fenced(job, `status = 'DONE', completed_at = COALESCE($3::timestamptz, now()), last_error_category = $4, last_error_code = $5`, [category, code]);
+  async complete(
+    job: Pick<ClaimedJob, 'id' | 'leaseToken'>,
+    category: string | null,
+    code: string | null,
+  ): Promise<boolean> {
+    return this.fenced(
+      job,
+      `status = 'DONE', completed_at = COALESCE($3::timestamptz, now()), last_error_category = $4, last_error_code = $5`,
+      [category, code],
+    );
   }
 
   /** PROCESSING -> FAILED (fenced, terminal). */
-  async fail(job: Pick<ClaimedJob, 'id' | 'leaseToken'>, category: string, code: string): Promise<boolean> {
-    return this.fenced(job, `status = 'FAILED', completed_at = COALESCE($3::timestamptz, now()), last_error_category = $4, last_error_code = $5`, [category, code]);
+  async fail(
+    job: Pick<ClaimedJob, 'id' | 'leaseToken'>,
+    category: string,
+    code: string,
+  ): Promise<boolean> {
+    return this.fenced(
+      job,
+      `status = 'FAILED', completed_at = COALESCE($3::timestamptz, now()), last_error_category = $4, last_error_code = $5`,
+      [category, code],
+    );
   }
 
   /** PROCESSING -> EXPIRED (fenced, terminal): the deadline passed; nothing more may be sent. */
   async expire(job: Pick<ClaimedJob, 'id' | 'leaseToken'>): Promise<boolean> {
-    return this.fenced(job, `status = 'EXPIRED', completed_at = COALESCE($3::timestamptz, now()), last_error_category = 'EXPIRED', last_error_code = 'pawflow/deadline-passed'`, []);
+    return this.fenced(
+      job,
+      `status = 'EXPIRED', completed_at = COALESCE($3::timestamptz, now()), last_error_category = 'EXPIRED', last_error_code = 'pawflow/deadline-passed'`,
+      [],
+    );
   }
 
   /**
@@ -121,7 +163,12 @@ export class PushJobStore {
    * the same statement). Returns the written status, or null if the lease
    * was lost.
    */
-  async scheduleRetry(job: Pick<ClaimedJob, 'id' | 'leaseToken'>, delayMs: number, category: string, code: string): Promise<'PENDING' | 'EXPIRED' | null> {
+  async scheduleRetry(
+    job: Pick<ClaimedJob, 'id' | 'leaseToken'>,
+    delayMs: number,
+    category: string,
+    code: string,
+  ): Promise<'PENDING' | 'EXPIRED' | null> {
     const result = await this.dataSource.query(
       `WITH t AS (SELECT COALESCE($3::timestamptz, now()) AS now)
        UPDATE notification_deliveries d
@@ -167,7 +214,9 @@ export class PushJobStore {
   }
 
   /** BE06-06: final per-device outcomes already persisted for a job (read-only, any attempt). */
-  async finalizedDevices(jobId: string): Promise<Map<string, DeviceFinalOutcome>> {
+  async finalizedDevices(
+    jobId: string,
+  ): Promise<Map<string, DeviceFinalOutcome>> {
     const rows = (await this.dataSource.query(
       `SELECT push_device_id::text AS device, outcome FROM notification_push_sends WHERE delivery_id = $1`,
       [jobId],
@@ -183,7 +232,10 @@ export class PushJobStore {
    * kept as is (ALREADY_FINAL). The recipient comes from the job; the
    * composite FK rejects a device of another user.
    */
-  async recordDeviceOutcome(job: Pick<ClaimedJob, 'id' | 'leaseToken' | 'attempt'>, record: DeviceOutcomeRecord): Promise<RecordResult> {
+  async recordDeviceOutcome(
+    job: Pick<ClaimedJob, 'id' | 'leaseToken' | 'attempt'>,
+    record: DeviceOutcomeRecord,
+  ): Promise<RecordResult> {
     const result = await this.dataSource.query(
       `WITH j AS (
          SELECT id, recipient_user_id FROM notification_deliveries
@@ -195,14 +247,26 @@ export class PushJobStore {
          ON CONFLICT (delivery_id, push_device_id) DO NOTHING
          RETURNING id)
        SELECT (SELECT count(*) FROM j)::int AS owned, (SELECT count(*) FROM ins)::int AS inserted`,
-      [job.id, job.leaseToken, record.pushDeviceId, record.outcome, record.providerCode, job.attempt, record.attemptedAt],
+      [
+        job.id,
+        job.leaseToken,
+        record.pushDeviceId,
+        record.outcome,
+        record.providerCode,
+        job.attempt,
+        record.attemptedAt,
+      ],
     );
     const [row] = rowsOf<{ owned: number; inserted: number }>(result);
     if (!row || row.owned === 0) return 'LEASE_LOST';
     return row.inserted === 1 ? 'RECORDED' : 'ALREADY_FINAL';
   }
 
-  private async fenced(job: Pick<ClaimedJob, 'id' | 'leaseToken'>, set: string, extra: unknown[]): Promise<boolean> {
+  private async fenced(
+    job: Pick<ClaimedJob, 'id' | 'leaseToken'>,
+    set: string,
+    extra: unknown[],
+  ): Promise<boolean> {
     const result = await this.dataSource.query(
       `UPDATE notification_deliveries
           SET ${set}, lease_owner = NULL, lease_expires_at = NULL

@@ -1,10 +1,4 @@
-import {
-  Body,
-  Controller,
-  Get,
-  Param,
-  Put,
-} from '@nestjs/common';
+import { Body, Controller, Get, Param, Put } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiBearerAuth,
@@ -28,9 +22,7 @@ import { PaymentsService } from './payments.service';
 @ApiBearerAuth('access-token')
 @Controller('payments')
 export class PaymentsController {
-  constructor(
-    private readonly paymentsService: PaymentsService,
-  ) {}
+  constructor(private readonly paymentsService: PaymentsService) {}
 
   @Put('provider/booking/:id')
   @Roles('PROVIDER_OWNER')
@@ -56,19 +48,14 @@ export class PaymentsController {
     description: 'Provider profile or booking was not found.',
   })
   @ApiConflictResponse({
-    description:
-      'Payment can only be managed for a COMPLETED booking.',
+    description: 'Payment can only be managed for a COMPLETED booking.',
   })
   upsertProviderPayment(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id', ParseBigIntIdPipe) bookingId: string,
     @Body() dto: UpdatePaymentDto,
   ) {
-    return this.paymentsService.upsertProviderPayment(
-      user.id,
-      bookingId,
-      dto,
-    );
+    return this.paymentsService.upsertProviderPayment(user.id, bookingId, dto);
   }
 
   @Get('provider')
@@ -90,9 +77,7 @@ export class PaymentsController {
   @ApiNotFoundResponse({
     description: 'Provider profile was not found.',
   })
-  getProviderPayments(
-    @CurrentUser() user: AuthenticatedUser,
-  ) {
+  getProviderPayments(@CurrentUser() user: AuthenticatedUser) {
     return this.paymentsService.getProviderPayments(user.id);
   }
 
@@ -117,8 +102,7 @@ export class PaymentsController {
       'Only provider owners can access provider payments. A booking owned by another provider returns 404.',
   })
   @ApiNotFoundResponse({
-    description:
-      'Provider profile, booking, or payment record was not found.',
+    description: 'Provider profile, booking, or payment record was not found.',
   })
   getProviderPaymentByBookingId(
     @CurrentUser() user: AuthenticatedUser,

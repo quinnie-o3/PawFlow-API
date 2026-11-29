@@ -17,10 +17,23 @@
  *   can change (trigger).
  */
 
-import { Check, Column, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn, Unique } from 'typeorm';
+import {
+  Check,
+  Column,
+  Entity,
+  Index,
+  JoinColumn,
+  ManyToOne,
+  PrimaryGeneratedColumn,
+  Unique,
+} from 'typeorm';
 
 import { AuthSession } from '../../auth/entities/auth-session.entity';
-import type { PushPlatform, PushRevocationReason, RegistrationKind } from '../push-device-types';
+import type {
+  PushPlatform,
+  PushRevocationReason,
+  RegistrationKind,
+} from '../push-device-types';
 
 @Entity({ name: 'push_devices' })
 // P3-BE06-06: target of fk_notification_push_sends_device (a send row's device belongs to the job's recipient).
@@ -28,12 +41,18 @@ import type { PushPlatform, PushRevocationReason, RegistrationKind } from '../pu
 @Check('chk_push_devices_kind', `"registration_kind" IN ('FID', 'FCM_TOKEN')`)
 @Check('chk_push_devices_platform', `"platform" IN ('WEB', 'ANDROID', 'IOS')`)
 @Check('chk_push_devices_hash', `"registration_hash" ~ '^[0-9a-f]{64}$'`)
-@Check('chk_push_devices_ciphertext', `"registration_ciphertext" ~ '^v1:[A-Za-z0-9_-]{1,32}:'`)
+@Check(
+  'chk_push_devices_ciphertext',
+  `"registration_ciphertext" ~ '^v1:[A-Za-z0-9_-]{1,32}:'`,
+)
 @Check(
   'chk_push_devices_reason',
   `"revocation_reason" IS NULL OR "revocation_reason" IN ('USER_REVOKED', 'SESSION_REVOKED', 'ROTATED', 'TRANSFERRED', 'INVALID_REGISTRATION', 'STALE')`,
 )
-@Check('chk_push_devices_revocation', `("revoked_at" IS NULL) = ("revocation_reason" IS NULL)`)
+@Check(
+  'chk_push_devices_revocation',
+  `("revoked_at" IS NULL) = ("revocation_reason" IS NULL)`,
+)
 @Check('chk_push_devices_seen', `"last_seen_at" >= "registered_at"`)
 // Partial unique/active indexes: migration only.
 @Index('uq_push_devices_active_registration', { synchronize: false })
@@ -62,7 +81,11 @@ export class PushDevice {
   @Column({ type: 'varchar', length: 16 })
   platform!: PushPlatform;
 
-  @Column({ name: 'registered_at', type: 'timestamptz', default: () => 'NOW()' })
+  @Column({
+    name: 'registered_at',
+    type: 'timestamptz',
+    default: () => 'NOW()',
+  })
   registeredAt!: Date;
 
   @Index('idx_push_devices_last_seen')
@@ -72,14 +95,23 @@ export class PushDevice {
   @Column({ name: 'revoked_at', type: 'timestamptz', nullable: true })
   revokedAt!: Date | null;
 
-  @Column({ name: 'revocation_reason', type: 'varchar', length: 32, nullable: true })
+  @Column({
+    name: 'revocation_reason',
+    type: 'varchar',
+    length: 32,
+    nullable: true,
+  })
   revocationReason!: PushRevocationReason | null;
 
   // Composite FK: the device's user is always the session's user (no
   // separate user FK needed; users -> auth_sessions cascades already).
   @ManyToOne(() => AuthSession, { onDelete: 'CASCADE' })
   @JoinColumn([
-    { name: 'auth_session_id', referencedColumnName: 'id', foreignKeyConstraintName: 'fk_push_devices_session_user' },
+    {
+      name: 'auth_session_id',
+      referencedColumnName: 'id',
+      foreignKeyConstraintName: 'fk_push_devices_session_user',
+    },
     { name: 'user_id', referencedColumnName: 'userId' },
   ])
   session!: AuthSession;

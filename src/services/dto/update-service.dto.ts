@@ -15,7 +15,10 @@ import {
 import { ApiPropertyOptional } from '@nestjs/swagger';
 
 import { isPostgresBigIntId } from '../../common/pipes/parse-bigint-id.pipe';
-import { toBigIntIdStringIfSafeInteger, toNumberIfNumericString } from '../../common/utils/strict-input.util';
+import {
+  toBigIntIdStringIfSafeInteger,
+  toNumberIfNumericString,
+} from '../../common/utils/strict-input.util';
 
 export class UpdateServiceDto {
   @ApiPropertyOptional({
@@ -27,10 +30,8 @@ export class UpdateServiceDto {
   @ValidateBy({
     name: 'isPostgresBigIntId',
     validator: {
-      validate: (value: unknown) =>
-        isPostgresBigIntId(value),
-      defaultMessage: () =>
-        'categoryId must be a valid positive integer ID',
+      validate: (value: unknown) => isPostgresBigIntId(value),
+      defaultMessage: () => 'categoryId must be a valid positive integer ID',
     },
   })
   categoryId?: string;
@@ -41,9 +42,7 @@ export class UpdateServiceDto {
     maxLength: 200,
   })
   @ValidateIf((_, value) => value !== undefined)
-  @Transform(({ value }) =>
-    typeof value === 'string' ? value.trim() : value,
-  )
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()
   @MinLength(1)
   @MaxLength(200)

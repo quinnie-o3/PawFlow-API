@@ -23,16 +23,25 @@ import {
 
 import { User } from '../../users/entities/user.entity';
 
-export const USER_TOKEN_PURPOSES = ['PASSWORD_RESET', 'EMAIL_VERIFICATION'] as const;
+export const USER_TOKEN_PURPOSES = [
+  'PASSWORD_RESET',
+  'EMAIL_VERIFICATION',
+] as const;
 
 export type UserTokenPurpose = (typeof USER_TOKEN_PURPOSES)[number];
 
 @Entity({ name: 'auth_user_tokens' })
 @Unique('uq_auth_user_tokens_hash', ['tokenHash'])
-@Check('chk_auth_user_tokens_purpose', `"purpose" IN ('PASSWORD_RESET', 'EMAIL_VERIFICATION')`)
+@Check(
+  'chk_auth_user_tokens_purpose',
+  `"purpose" IN ('PASSWORD_RESET', 'EMAIL_VERIFICATION')`,
+)
 @Check('chk_auth_user_tokens_hash', `"token_hash" ~ '^[0-9a-f]{64}$'`)
 @Check('chk_auth_user_tokens_expiry', `"expires_at" > "created_at"`)
-@Check('chk_auth_user_tokens_final_state', `"consumed_at" IS NULL OR "revoked_at" IS NULL`)
+@Check(
+  'chk_auth_user_tokens_final_state',
+  `"consumed_at" IS NULL OR "revoked_at" IS NULL`,
+)
 // Partial unique index (user_id, purpose) WHERE consumed_at IS NULL AND
 // revoked_at IS NULL; created by the migration only.
 @Index('uq_auth_user_tokens_active', { synchronize: false })

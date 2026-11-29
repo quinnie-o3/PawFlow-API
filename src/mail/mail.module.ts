@@ -11,7 +11,8 @@ import { MailService } from './mail.service';
     {
       provide: MAIL_TRANSPORT,
       inject: [ConfigService],
-      useFactory: (configService: ConfigService) => createMailTransport(configService),
+      useFactory: (configService: ConfigService) =>
+        createMailTransport(configService),
     },
     MailService,
   ],

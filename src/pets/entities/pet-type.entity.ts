@@ -36,10 +36,7 @@ import {
 import { Pet } from './pet.entity';
 
 @Entity({ name: 'pet_types' })
-@Check(
-  'chk_pet_types_status',
-  `"status" IN ('ACTIVE', 'INACTIVE')`,
-)
+@Check('chk_pet_types_status', `"status" IN ('ACTIVE', 'INACTIVE')`)
 export class PetType {
   @PrimaryGeneratedColumn({
     type: 'bigint',

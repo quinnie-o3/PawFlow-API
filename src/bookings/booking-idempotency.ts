@@ -61,9 +61,7 @@ export const IdempotencyKey = createParamDecorator(
  * The operation name is part of the input to keep fingerprints of other
  * operations from ever colliding with booking creation.
  */
-export function fingerprintCreateBookingRequest(
-  dto: CreateBookingDto,
-): string {
+export function fingerprintCreateBookingRequest(dto: CreateBookingDto): string {
   const normalized = JSON.stringify([
     'POST /bookings',
     dto.petId,

@@ -1,15 +1,12 @@
 import { Transform } from 'class-transformer';
-import {
-  IsInt,
-  Matches,
-  Max,
-  Min,
-  ValidateBy,
-} from 'class-validator';
+import { IsInt, Matches, Max, Min, ValidateBy } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
 import { isPostgresBigIntId } from '../../common/pipes/parse-bigint-id.pipe';
-import { toBigIntIdStringIfSafeInteger, toNumberIfNumericString } from '../../common/utils/strict-input.util';
+import {
+  toBigIntIdStringIfSafeInteger,
+  toNumberIfNumericString,
+} from '../../common/utils/strict-input.util';
 import { IsCalendarDate } from '../../common/utils/calendar-date.util';
 
 export class CreateAvailabilitySlotDto {
@@ -21,10 +18,8 @@ export class CreateAvailabilitySlotDto {
   @ValidateBy({
     name: 'isPostgresBigIntId',
     validator: {
-      validate: (value: unknown) =>
-        isPostgresBigIntId(value),
-      defaultMessage: () =>
-        'serviceId must be a valid positive integer ID',
+      validate: (value: unknown) => isPostgresBigIntId(value),
+      defaultMessage: () => 'serviceId must be a valid positive integer ID',
     },
   })
   serviceId!: string;
@@ -42,8 +37,7 @@ export class CreateAvailabilitySlotDto {
     description: 'Slot start time in HH:mm 24-hour format.',
   })
   @Matches(/^([01]\d|2[0-3]):[0-5]\d$/, {
-    message:
-      'startTime must be a valid time in HH:mm format',
+    message: 'startTime must be a valid time in HH:mm format',
   })
   startTime!: string;
 
@@ -52,8 +46,7 @@ export class CreateAvailabilitySlotDto {
     description: 'Slot end time in HH:mm 24-hour format.',
   })
   @Matches(/^([01]\d|2[0-3]):[0-5]\d$/, {
-    message:
-      'endTime must be a valid time in HH:mm format',
+    message: 'endTime must be a valid time in HH:mm format',
   })
   endTime!: string;
 

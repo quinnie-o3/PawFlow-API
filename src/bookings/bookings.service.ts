@@ -135,12 +135,7 @@ export class BookingsService {
         };
       }
 
-      const booking = await this.insertBooking(
-        manager,
-        customerId,
-        dto,
-        clock,
-      );
+      const booking = await this.insertBooking(manager, customerId, dto, clock);
       await keysRepository.update({ id: keyId }, { bookingId: booking.id });
 
       return { booking, replayed: false };
@@ -193,11 +188,9 @@ export class BookingsService {
     clock: SchedulingClock,
   ): Promise<Booking> {
     const bookingsRepository = manager.getRepository(Booking);
-    const bookingLogsRepository =
-      manager.getRepository(BookingStatusLog);
+    const bookingLogsRepository = manager.getRepository(BookingStatusLog);
     const petsRepository = manager.getRepository(Pet);
-    const slotsRepository =
-      manager.getRepository(AvailabilitySlot);
+    const slotsRepository = manager.getRepository(AvailabilitySlot);
     const servicesRepository = manager.getRepository(Service);
     const providersRepository = manager.getRepository(Provider);
 
@@ -214,9 +207,7 @@ export class BookingsService {
     }
 
     if (slot.status !== 'OPEN') {
-      throw new ConflictException(
-        'Availability slot is not open for booking',
-      );
+      throw new ConflictException('Availability slot is not open for booking');
     }
 
     if (slot.bookedCount >= slot.capacity) {
@@ -266,9 +257,7 @@ export class BookingsService {
     }
 
     if (service.status !== 'ACTIVE') {
-      throw new BadRequestException(
-        'The selected service is not active',
-      );
+      throw new BadRequestException('The selected service is not active');
     }
 
     if (service.category.status !== 'ACTIVE') {
@@ -397,10 +386,7 @@ export class BookingsService {
       .getMany();
   }
 
-  async getProviderBookingById(
-    user: AuthenticatedUser,
-    bookingId: string,
-  ) {
+  async getProviderBookingById(user: AuthenticatedUser, bookingId: string) {
     const providerId = await this.ownershipService.getManagedProviderId(user);
     const booking = await this.createProviderBookingQuery()
       .leftJoinAndSelect('booking.statusLogs', 'statusLog')
@@ -416,15 +402,14 @@ export class BookingsService {
     return booking;
   }
 
-  async confirmProviderBooking(
-    user: AuthenticatedUser,
-    bookingId: string,
-  ) {
+  async confirmProviderBooking(user: AuthenticatedUser, bookingId: string) {
     return this.dataSource.transaction(async (manager) => {
-      const providerId = await this.ownershipService.getManagedProviderId(user, manager);
+      const providerId = await this.ownershipService.getManagedProviderId(
+        user,
+        manager,
+      );
       const bookingsRepository = manager.getRepository(Booking);
-      const bookingLogsRepository =
-        manager.getRepository(BookingStatusLog);
+      const bookingLogsRepository = manager.getRepository(BookingStatusLog);
       const booking = await findLockedProviderBooking(
         manager,
         bookingId,
@@ -466,8 +451,7 @@ export class BookingsService {
 
     return this.dataSource.transaction(async (manager) => {
       const bookingsRepository = manager.getRepository(Booking);
-      const bookingLogsRepository =
-        manager.getRepository(BookingStatusLog);
+      const bookingLogsRepository = manager.getRepository(BookingStatusLog);
       const slotsRepository = manager.getRepository(AvailabilitySlot);
       const booking = await findLockedCustomerBooking(
         manager,
@@ -515,10 +499,12 @@ export class BookingsService {
     dto?: RejectBookingDto,
   ) {
     return this.dataSource.transaction(async (manager) => {
-      const providerId = await this.ownershipService.getManagedProviderId(user, manager);
+      const providerId = await this.ownershipService.getManagedProviderId(
+        user,
+        manager,
+      );
       const bookingsRepository = manager.getRepository(Booking);
-      const bookingLogsRepository =
-        manager.getRepository(BookingStatusLog);
+      const bookingLogsRepository = manager.getRepository(BookingStatusLog);
       const slotsRepository = manager.getRepository(AvailabilitySlot);
       const booking = await findLockedProviderBooking(
         manager,
@@ -554,10 +540,7 @@ export class BookingsService {
     });
   }
 
-  async completeProviderBooking(
-    user: AuthenticatedUser,
-    bookingId: string,
-  ) {
+  async completeProviderBooking(user: AuthenticatedUser, bookingId: string) {
     return this.transitionConfirmedProviderBooking(
       user,
       bookingId,
@@ -586,10 +569,12 @@ export class BookingsService {
     reason: string | null,
   ) {
     return this.dataSource.transaction(async (manager) => {
-      const providerId = await this.ownershipService.getManagedProviderId(user, manager);
+      const providerId = await this.ownershipService.getManagedProviderId(
+        user,
+        manager,
+      );
       const bookingsRepository = manager.getRepository(Booking);
-      const bookingLogsRepository =
-        manager.getRepository(BookingStatusLog);
+      const bookingLogsRepository = manager.getRepository(BookingStatusLog);
       const booking = await findLockedProviderBooking(
         manager,
         bookingId,
@@ -694,9 +679,7 @@ export class BookingsService {
 
   private assertConfirmedBooking(booking: Booking): void {
     if (booking.status !== 'CONFIRMED') {
-      throw new ConflictException(
-        'Only a confirmed booking can be updated',
-      );
+      throw new ConflictException('Only a confirmed booking can be updated');
     }
   }
 

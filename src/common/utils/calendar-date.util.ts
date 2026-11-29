@@ -184,9 +184,7 @@ export function IsCalendarDateTime(validationOptions?: ValidationOptions) {
  * Rejects calendar dates after today (server local date). Today is allowed.
  * Non-dates are left to `IsCalendarDate` so only one message is reported.
  */
-export function IsNotFutureCalendarDate(
-  validationOptions?: ValidationOptions,
-) {
+export function IsNotFutureCalendarDate(validationOptions?: ValidationOptions) {
   return ValidateBy(
     {
       name: 'isNotFutureCalendarDate',

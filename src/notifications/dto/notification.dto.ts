@@ -4,9 +4,19 @@ import { Transform } from 'class-transformer';
 import { IsIn, IsInt, IsOptional, Max, Min, ValidateBy } from 'class-validator';
 
 import { isPostgresBigIntId } from '../../common/pipes/parse-bigint-id.pipe';
-import { SEARCH_DEFAULT_LIMIT, SEARCH_MAX_LIMIT, SEARCH_MAX_PAGE } from '../../common/utils/public-search.util';
-import { toBigIntIdStringIfSafeInteger, toNumberIfNumericString } from '../../common/utils/strict-input.util';
-import { NOTIFICATION_TARGET_TYPES, NOTIFICATION_TYPES } from '../notification-types';
+import {
+  SEARCH_DEFAULT_LIMIT,
+  SEARCH_MAX_LIMIT,
+  SEARCH_MAX_PAGE,
+} from '../../common/utils/public-search.util';
+import {
+  toBigIntIdStringIfSafeInteger,
+  toNumberIfNumericString,
+} from '../../common/utils/strict-input.util';
+import {
+  NOTIFICATION_TARGET_TYPES,
+  NOTIFICATION_TYPES,
+} from '../notification-types';
 import type { NotificationReadFilter } from '../notifications.service';
 
 export const NOTIFICATION_READ_FILTERS = ['all', 'unread', 'read'] as const;
@@ -22,7 +32,12 @@ function IsBigIntId(property: string) {
 }
 
 export class NotificationListQueryDto {
-  @ApiPropertyOptional({ default: 1, minimum: 1, maximum: SEARCH_MAX_PAGE, description: '1-based page number.' })
+  @ApiPropertyOptional({
+    default: 1,
+    minimum: 1,
+    maximum: SEARCH_MAX_PAGE,
+    description: '1-based page number.',
+  })
   @IsOptional()
   @Transform(({ value }) => toNumberIfNumericString(value))
   @IsInt()
@@ -30,7 +45,12 @@ export class NotificationListQueryDto {
   @Max(SEARCH_MAX_PAGE)
   page: number = 1;
 
-  @ApiPropertyOptional({ default: SEARCH_DEFAULT_LIMIT, minimum: 1, maximum: SEARCH_MAX_LIMIT, description: 'Page size.' })
+  @ApiPropertyOptional({
+    default: SEARCH_DEFAULT_LIMIT,
+    minimum: 1,
+    maximum: SEARCH_MAX_LIMIT,
+    description: 'Page size.',
+  })
   @IsOptional()
   @Transform(({ value }) => toNumberIfNumericString(value))
   @IsInt()
@@ -38,7 +58,11 @@ export class NotificationListQueryDto {
   @Max(SEARCH_MAX_LIMIT)
   limit: number = SEARCH_DEFAULT_LIMIT;
 
-  @ApiPropertyOptional({ enum: NOTIFICATION_READ_FILTERS, default: 'all', description: 'Read-state filter.' })
+  @ApiPropertyOptional({
+    enum: NOTIFICATION_READ_FILTERS,
+    default: 'all',
+    description: 'Read-state filter.',
+  })
   @IsOptional()
   @IsIn(NOTIFICATION_READ_FILTERS)
   status: NotificationReadFilter = 'all';
@@ -71,17 +95,46 @@ export class MarkAllNotificationsReadDto {
 
 export const NOTIFICATION_SCHEMA: SchemaObject = {
   type: 'object',
-  required: ['id', 'type', 'title', 'body', 'payload', 'target', 'isRead', 'readAt', 'createdAt'],
+  required: [
+    'id',
+    'type',
+    'title',
+    'body',
+    'payload',
+    'target',
+    'isRead',
+    'readAt',
+    'createdAt',
+  ],
   properties: {
-    id: { type: 'string', example: '128', description: 'BIGINT id as a string.' },
-    type: { type: 'string', enum: NOTIFICATION_TYPES, example: 'BOOKING_CONFIRMED' },
+    id: {
+      type: 'string',
+      example: '128',
+      description: 'BIGINT id as a string.',
+    },
+    type: {
+      type: 'string',
+      enum: NOTIFICATION_TYPES,
+      example: 'BOOKING_CONFIRMED',
+    },
     title: { type: 'string', maxLength: 150, example: 'Booking confirmed' },
-    body: { type: 'string', maxLength: 1000, example: 'Your grooming appointment on 12 Dec at 09:00 was confirmed.' },
+    body: {
+      type: 'string',
+      maxLength: 1000,
+      example: 'Your grooming appointment on 12 Dec at 09:00 was confirmed.',
+    },
     payload: {
       type: 'object',
-      additionalProperties: { oneOf: [{ type: 'string' }, { type: 'number' }, { type: 'boolean' }], nullable: true },
-      description: 'Flat display data captured when the notification was created (may be {}). Never contains URLs or secrets.',
-      example: { serviceName: 'Full grooming', startTime: '2026-12-12T09:00:00+07:00' },
+      additionalProperties: {
+        oneOf: [{ type: 'string' }, { type: 'number' }, { type: 'boolean' }],
+        nullable: true,
+      },
+      description:
+        'Flat display data captured when the notification was created (may be {}). Never contains URLs or secrets.',
+      example: {
+        serviceName: 'Full grooming',
+        startTime: '2026-12-12T09:00:00+07:00',
+      },
     },
     target: {
       type: 'object',

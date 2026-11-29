@@ -15,7 +15,10 @@ import {
 import { AdminActivityLogService } from './admin-activity-log.service';
 import { CreateAdminPetTypeDto } from './dto/create-admin-pet-type.dto';
 import { CreateAdminServiceCategoryDto } from './dto/create-admin-service-category.dto';
-import { AdminMasterDataQueryDto, MasterDataStatus } from './dto/admin-master-data-query.dto';
+import {
+  AdminMasterDataQueryDto,
+  MasterDataStatus,
+} from './dto/admin-master-data-query.dto';
 import { UpdateAdminPetTypeDto } from './dto/update-admin-pet-type.dto';
 import { UpdateAdminServiceCategoryDto } from './dto/update-admin-service-category.dto';
 
@@ -84,9 +87,11 @@ export class AdminMasterDataService {
   }
 
   async getServiceCategoryById(categoryId: string) {
-    const category = await this.dataSource.getRepository(ServiceCategory).findOne({
-      where: { id: categoryId },
-    });
+    const category = await this.dataSource
+      .getRepository(ServiceCategory)
+      .findOne({
+        where: { id: categoryId },
+      });
 
     if (!category) {
       throw new NotFoundException('Service category not found');
@@ -120,7 +125,10 @@ export class AdminMasterDataService {
         return toServiceCategoryResponse(savedCategory);
       });
     } catch (error) {
-      throw toConflictIfUniqueViolation(error, 'Service category name already exists');
+      throw toConflictIfUniqueViolation(
+        error,
+        'Service category name already exists',
+      );
     }
   }
 
@@ -170,7 +178,10 @@ export class AdminMasterDataService {
         return toServiceCategoryResponse(savedCategory);
       });
     } catch (error) {
-      throw toConflictIfUniqueViolation(error, 'Service category name already exists');
+      throw toConflictIfUniqueViolation(
+        error,
+        'Service category name already exists',
+      );
     }
   }
 
@@ -311,10 +322,7 @@ export class AdminMasterDataService {
    * ACTIVE <-> INACTIVE for a master-data row (service category or pet type):
    * lock, check the current status, save, then audit in the same transaction.
    */
-  private transitionMasterData<
-    Row extends ServiceCategory | PetType,
-    Response,
-  >(
+  private transitionMasterData<Row extends ServiceCategory | PetType, Response>(
     kind: MasterDataKind<Row, Response>,
     adminUserId: string,
     id: string,

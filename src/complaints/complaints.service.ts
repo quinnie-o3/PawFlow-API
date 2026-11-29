@@ -83,8 +83,7 @@ export class ComplaintsService {
   }
 
   async getMyComplaints(customerId: string) {
-    const complaintsRepository =
-      this.dataSource.getRepository(Complaint);
+    const complaintsRepository = this.dataSource.getRepository(Complaint);
 
     return complaintsRepository.find({
       where: { createdBy: customerId },
@@ -94,12 +93,8 @@ export class ComplaintsService {
     });
   }
 
-  async getMyComplaintById(
-    customerId: string,
-    complaintId: string,
-  ) {
-    const complaintsRepository =
-      this.dataSource.getRepository(Complaint);
+  async getMyComplaintById(customerId: string, complaintId: string) {
+    const complaintsRepository = this.dataSource.getRepository(Complaint);
 
     // Scoped to the caller: another customer's complaint is
     // indistinguishable from a missing one (C-01).

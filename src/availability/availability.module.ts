@@ -11,11 +11,7 @@ import { PublicAvailabilityController } from './public-availability.controller';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([
-      AvailabilitySlot,
-      Provider,
-      Service,
-    ]),
+    TypeOrmModule.forFeature([AvailabilitySlot, Provider, Service]),
     AuthModule,
   ],
   controllers: [AvailabilityController, PublicAvailabilityController],

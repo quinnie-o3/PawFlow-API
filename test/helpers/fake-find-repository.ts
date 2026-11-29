@@ -11,9 +11,7 @@ type FindOptions = {
  * passed by the code under test, so filtering and ordering are exercised
  * against row data instead of being assumed. `id` keys compare as BIGINT.
  */
-export function createFakeFindRepository(
-  rows: Array<Record<string, unknown>>,
-) {
+export function createFakeFindRepository(rows: Array<Record<string, unknown>>) {
   const compare = (key: string, a: unknown, b: unknown) =>
     key === 'id'
       ? Number(BigInt(a as string) - BigInt(b as string))

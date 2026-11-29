@@ -1,10 +1,4 @@
-import {
-  Controller,
-  Get,
-  Param,
-  Patch,
-  Query,
-} from '@nestjs/common';
+import { Controller, Get, Param, Patch, Query } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiBearerAuth,
@@ -36,7 +30,9 @@ export class AdminController {
   @ApiOkResponse({ description: 'Providers returned successfully.' })
   @ApiBadRequestResponse({ description: 'Approval status filter is invalid.' })
   @ApiUnauthorizedResponse({ description: 'Authentication is required.' })
-  @ApiForbiddenResponse({ description: 'Only administrators can access providers.' })
+  @ApiForbiddenResponse({
+    description: 'Only administrators can access providers.',
+  })
   getProviders(@Query() query: AdminProviderQueryDto) {
     return this.adminService.getProviders(query);
   }
@@ -46,11 +42,11 @@ export class AdminController {
   @ApiOkResponse({ description: 'Provider returned successfully.' })
   @ApiBadRequestResponse({ description: 'Provider ID is invalid.' })
   @ApiUnauthorizedResponse({ description: 'Authentication is required.' })
-  @ApiForbiddenResponse({ description: 'Only administrators can access providers.' })
+  @ApiForbiddenResponse({
+    description: 'Only administrators can access providers.',
+  })
   @ApiNotFoundResponse({ description: 'Provider was not found.' })
-  getProviderById(
-    @Param('id', ParseBigIntIdPipe) providerId: string,
-  ) {
+  getProviderById(@Param('id', ParseBigIntIdPipe) providerId: string) {
     return this.adminService.getProviderById(providerId);
   }
 
@@ -59,9 +55,13 @@ export class AdminController {
   @ApiOkResponse({ description: 'Provider approved successfully.' })
   @ApiBadRequestResponse({ description: 'Provider ID is invalid.' })
   @ApiUnauthorizedResponse({ description: 'Authentication is required.' })
-  @ApiForbiddenResponse({ description: 'Only administrators can approve providers.' })
+  @ApiForbiddenResponse({
+    description: 'Only administrators can approve providers.',
+  })
   @ApiNotFoundResponse({ description: 'Provider was not found.' })
-  @ApiConflictResponse({ description: 'Only PENDING providers can be approved.' })
+  @ApiConflictResponse({
+    description: 'Only PENDING providers can be approved.',
+  })
   approveProvider(
     @CurrentUser() admin: AuthenticatedUser,
     @Param('id', ParseBigIntIdPipe) providerId: string,
@@ -74,9 +74,13 @@ export class AdminController {
   @ApiOkResponse({ description: 'Provider rejected successfully.' })
   @ApiBadRequestResponse({ description: 'Provider ID is invalid.' })
   @ApiUnauthorizedResponse({ description: 'Authentication is required.' })
-  @ApiForbiddenResponse({ description: 'Only administrators can reject providers.' })
+  @ApiForbiddenResponse({
+    description: 'Only administrators can reject providers.',
+  })
   @ApiNotFoundResponse({ description: 'Provider was not found.' })
-  @ApiConflictResponse({ description: 'Only PENDING providers can be rejected.' })
+  @ApiConflictResponse({
+    description: 'Only PENDING providers can be rejected.',
+  })
   rejectProvider(
     @CurrentUser() admin: AuthenticatedUser,
     @Param('id', ParseBigIntIdPipe) providerId: string,
@@ -89,9 +93,13 @@ export class AdminController {
   @ApiOkResponse({ description: 'Provider suspended successfully.' })
   @ApiBadRequestResponse({ description: 'Provider ID is invalid.' })
   @ApiUnauthorizedResponse({ description: 'Authentication is required.' })
-  @ApiForbiddenResponse({ description: 'Only administrators can suspend providers.' })
+  @ApiForbiddenResponse({
+    description: 'Only administrators can suspend providers.',
+  })
   @ApiNotFoundResponse({ description: 'Provider was not found.' })
-  @ApiConflictResponse({ description: 'Only APPROVED providers can be suspended.' })
+  @ApiConflictResponse({
+    description: 'Only APPROVED providers can be suspended.',
+  })
   suspendProvider(
     @CurrentUser() admin: AuthenticatedUser,
     @Param('id', ParseBigIntIdPipe) providerId: string,
@@ -104,9 +112,13 @@ export class AdminController {
   @ApiOkResponse({ description: 'Provider reactivated successfully.' })
   @ApiBadRequestResponse({ description: 'Provider ID is invalid.' })
   @ApiUnauthorizedResponse({ description: 'Authentication is required.' })
-  @ApiForbiddenResponse({ description: 'Only administrators can reactivate providers.' })
+  @ApiForbiddenResponse({
+    description: 'Only administrators can reactivate providers.',
+  })
   @ApiNotFoundResponse({ description: 'Provider was not found.' })
-  @ApiConflictResponse({ description: 'Only SUSPENDED providers can be reactivated.' })
+  @ApiConflictResponse({
+    description: 'Only SUSPENDED providers can be reactivated.',
+  })
   reactivateProvider(
     @CurrentUser() admin: AuthenticatedUser,
     @Param('id', ParseBigIntIdPipe) providerId: string,

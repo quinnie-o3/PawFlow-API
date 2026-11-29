@@ -15,8 +15,7 @@ export class UpdateProviderWorkingHourDto {
     example: 1,
     minimum: 0,
     maximum: 6,
-    description:
-      'Day of week. 0 = Sunday, 1 = Monday, ..., 6 = Saturday.',
+    description: 'Day of week. 0 = Sunday, 1 = Monday, ..., 6 = Saturday.',
   })
   @ValidateIf((_, value) => value !== undefined)
   @Transform(({ value }) => toNumberIfNumericString(value))
@@ -31,8 +30,7 @@ export class UpdateProviderWorkingHourDto {
   })
   @ValidateIf((_, value) => value !== undefined)
   @Matches(/^([01]\d|2[0-3]):[0-5]\d$/, {
-    message:
-      'startTime must be a valid time in HH:mm format',
+    message: 'startTime must be a valid time in HH:mm format',
   })
   startTime?: string;
 
@@ -42,15 +40,13 @@ export class UpdateProviderWorkingHourDto {
   })
   @ValidateIf((_, value) => value !== undefined)
   @Matches(/^([01]\d|2[0-3]):[0-5]\d$/, {
-    message:
-      'endTime must be a valid time in HH:mm format',
+    message: 'endTime must be a valid time in HH:mm format',
   })
   endTime?: string;
 
   @ApiPropertyOptional({
     example: false,
-    description:
-      'Whether this working-hour entry is active.',
+    description: 'Whether this working-hour entry is active.',
   })
   @ValidateIf((_, value) => value !== undefined)
   @IsBoolean()

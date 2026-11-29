@@ -6,10 +6,7 @@ import {
   MaxLength,
   MinLength,
 } from 'class-validator';
-import {
-  ApiProperty,
-  ApiPropertyOptional,
-} from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 import { TurnstileTokenField } from './turnstile-token.field';
 
@@ -20,9 +17,7 @@ export class RegisterDto {
     minLength: 2,
     maxLength: 150,
   })
-  @Transform(({ value }) =>
-    typeof value === 'string' ? value.trim() : value,
-  )
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()
   @MinLength(2)
   @MaxLength(150)
@@ -34,9 +29,7 @@ export class RegisterDto {
     maxLength: 255,
   })
   @Transform(({ value }) =>
-    typeof value === 'string'
-      ? value.trim().toLowerCase()
-      : value,
+    typeof value === 'string' ? value.trim().toLowerCase() : value,
   )
   @IsEmail()
   @MaxLength(255)
@@ -63,8 +56,7 @@ export class RegisterDto {
 
   @ApiProperty({
     example: 'StrongPassword123',
-    description:
-      'Account password. The password is never returned by the API.',
+    description: 'Account password. The password is never returned by the API.',
     minLength: 8,
     maxLength: 72,
   })

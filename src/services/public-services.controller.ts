@@ -1,9 +1,4 @@
-import {
-  Controller,
-  Get,
-  Param,
-  Query,
-} from '@nestjs/common';
+import { Controller, Get, Param, Query } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiNotFoundResponse,
@@ -74,9 +69,7 @@ const PUBLIC_SERVICE_SCHEMA = {
 @Public()
 @Controller('services/public')
 export class PublicServicesController {
-  constructor(
-    private readonly servicesService: ServicesService,
-  ) {}
+  constructor(private readonly servicesService: ServicesService) {}
 
   @Get()
   @ApiOperation({
@@ -139,8 +132,6 @@ export class PublicServicesController {
     @Param('id', ParseBigIntIdPipe)
     serviceId: string,
   ) {
-    return this.servicesService.getPublicServiceById(
-      serviceId,
-    );
+    return this.servicesService.getPublicServiceById(serviceId);
   }
 }

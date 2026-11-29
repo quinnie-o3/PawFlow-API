@@ -1,9 +1,4 @@
-import {
-  Controller,
-  Get,
-  Param,
-  Query,
-} from '@nestjs/common';
+import { Controller, Get, Param, Query } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiBearerAuth,
@@ -31,24 +26,34 @@ export class AdminActivityLogsController {
 
   @Get()
   @ApiOperation({ summary: 'List administrative activity logs' })
-  @ApiOkResponse({ description: 'Administrative activity logs returned successfully.' })
-  @ApiBadRequestResponse({ description: 'A filter, date range, or pagination value is invalid.' })
+  @ApiOkResponse({
+    description: 'Administrative activity logs returned successfully.',
+  })
+  @ApiBadRequestResponse({
+    description: 'A filter, date range, or pagination value is invalid.',
+  })
   @ApiUnauthorizedResponse({ description: 'Authentication is required.' })
-  @ApiForbiddenResponse({ description: 'Only administrators can access activity logs.' })
+  @ApiForbiddenResponse({
+    description: 'Only administrators can access activity logs.',
+  })
   getActivityLogs(@Query() query: AdminActivityLogQueryDto) {
     return this.adminActivityLogService.getActivityLogs(query);
   }
 
   @Get(':id')
   @ApiOperation({ summary: 'Get one administrative activity log' })
-  @ApiOkResponse({ description: 'Administrative activity log returned successfully.' })
+  @ApiOkResponse({
+    description: 'Administrative activity log returned successfully.',
+  })
   @ApiBadRequestResponse({ description: 'Activity log ID is invalid.' })
   @ApiUnauthorizedResponse({ description: 'Authentication is required.' })
-  @ApiForbiddenResponse({ description: 'Only administrators can access activity logs.' })
-  @ApiNotFoundResponse({ description: 'Administrative activity log was not found.' })
-  getActivityLogById(
-    @Param('id', ParseBigIntIdPipe) activityLogId: string,
-  ) {
+  @ApiForbiddenResponse({
+    description: 'Only administrators can access activity logs.',
+  })
+  @ApiNotFoundResponse({
+    description: 'Administrative activity log was not found.',
+  })
+  getActivityLogById(@Param('id', ParseBigIntIdPipe) activityLogId: string) {
     return this.adminActivityLogService.getActivityLogById(activityLogId);
   }
 }

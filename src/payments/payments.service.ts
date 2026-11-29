@@ -54,8 +54,7 @@ export class PaymentsService {
           where: { bookingId: booking.id },
         });
 
-        const paidAt =
-          dto.paymentStatus === 'PAID' ? new Date() : null;
+        const paidAt = dto.paymentStatus === 'PAID' ? new Date() : null;
 
         if (!payment) {
           payment = paymentsRepository.create({
@@ -78,7 +77,7 @@ export class PaymentsService {
 
         // A repeated PAID update must retain its original payment timestamp.
         payment.paidAt =
-          dto.paymentStatus === 'PAID' ? payment.paidAt ?? paidAt : null;
+          dto.paymentStatus === 'PAID' ? (payment.paidAt ?? paidAt) : null;
 
         return paymentsRepository.save(payment);
       });
@@ -92,17 +91,11 @@ export class PaymentsService {
     }
   }
 
-  async getProviderPaymentByBookingId(
-    ownerUserId: string,
-    bookingId: string,
-  ) {
-    const bookingsRepository =
-      this.dataSource.getRepository(Booking);
-    const paymentsRepository =
-      this.dataSource.getRepository(Payment);
+  async getProviderPaymentByBookingId(ownerUserId: string, bookingId: string) {
+    const bookingsRepository = this.dataSource.getRepository(Booking);
+    const paymentsRepository = this.dataSource.getRepository(Payment);
 
-    const provider =
-      await this.ownershipService.getOwnedProvider(ownerUserId);
+    const provider = await this.ownershipService.getOwnedProvider(ownerUserId);
 
     const booking = await bookingsRepository.findOne({
       where: { id: bookingId },
@@ -128,11 +121,9 @@ export class PaymentsService {
   }
 
   async getProviderPayments(ownerUserId: string) {
-    const paymentsRepository =
-      this.dataSource.getRepository(Payment);
+    const paymentsRepository = this.dataSource.getRepository(Payment);
 
-    const provider =
-      await this.ownershipService.getOwnedProvider(ownerUserId);
+    const provider = await this.ownershipService.getOwnedProvider(ownerUserId);
 
     return paymentsRepository
       .createQueryBuilder('payment')

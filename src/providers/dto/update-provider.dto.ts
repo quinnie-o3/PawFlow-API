@@ -16,9 +16,7 @@ export class UpdateProviderDto {
     maxLength: 200,
   })
   @ValidateIf((_, value) => value !== undefined)
-  @Transform(({ value }) =>
-    typeof value === 'string' ? value.trim() : value,
-  )
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()
   @MinLength(2)
   @MaxLength(200)
@@ -29,9 +27,7 @@ export class UpdateProviderDto {
     description: 'Updated provider business address.',
   })
   @ValidateIf((_, value) => value !== undefined)
-  @Transform(({ value }) =>
-    typeof value === 'string' ? value.trim() : value,
-  )
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()
   @MinLength(5)
   address?: string;
@@ -39,8 +35,7 @@ export class UpdateProviderDto {
   @ApiPropertyOptional({
     example: '0901234567',
     nullable: true,
-    description:
-      'Updated provider phone number. Send null to clear it.',
+    description: 'Updated provider phone number. Send null to clear it.',
     maxLength: 20,
   })
   @IsOptional()
@@ -51,8 +46,7 @@ export class UpdateProviderDto {
   @ApiPropertyOptional({
     example: 'Professional pet care services.',
     nullable: true,
-    description:
-      'Updated provider description. Send null to clear it.',
+    description: 'Updated provider description. Send null to clear it.',
   })
   @IsOptional()
   @IsString()

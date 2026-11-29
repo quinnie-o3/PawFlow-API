@@ -62,8 +62,6 @@ export function assertStartTimeBeforeEndTime(
   }
 
   if (startSeconds >= endSeconds) {
-    throw new BadRequestException(
-      'startTime must be earlier than endTime',
-    );
+    throw new BadRequestException('startTime must be earlier than endTime');
   }
 }

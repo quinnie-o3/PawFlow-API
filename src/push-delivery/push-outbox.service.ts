@@ -2,7 +2,10 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { EntityManager } from 'typeorm';
 
-import { loadPushDeliveryConfig, type PushDeliveryConfig } from './push-delivery.config';
+import {
+  loadPushDeliveryConfig,
+  type PushDeliveryConfig,
+} from './push-delivery.config';
 
 const BIGINT_ID = /^[1-9]\d{0,18}$/;
 export const MAX_ENQUEUE_BATCH = 500;
@@ -64,9 +67,13 @@ export class PushOutboxService {
   constructor(configService: ConfigService) {
     this.config = loadPushDeliveryConfig(configService);
     if (this.config.mode === 'disabled') {
-      this.logger.warn(`PUSH_DELIVERY_MODE=${this.config.modeExplicit ? 'disabled' : '(not set) -> disabled'}: inbox only, no push delivery jobs are recorded`);
+      this.logger.warn(
+        `PUSH_DELIVERY_MODE=${this.config.modeExplicit ? 'disabled' : '(not set) -> disabled'}: inbox only, no push delivery jobs are recorded`,
+      );
     } else {
-      this.logger.log(`Push outbox enabled (mode=${this.config.mode}, delivery TTL ${this.config.ttlSeconds}s)`);
+      this.logger.log(
+        `Push outbox enabled (mode=${this.config.mode}, delivery TTL ${this.config.ttlSeconds}s)`,
+      );
     }
   }
 
@@ -74,19 +81,32 @@ export class PushOutboxService {
     return this.config.mode !== 'disabled';
   }
 
-  async enqueue(manager: EntityManager, notificationIds: readonly string[]): Promise<EnqueueResult> {
+  async enqueue(
+    manager: EntityManager,
+    notificationIds: readonly string[],
+  ): Promise<EnqueueResult> {
     if (!manager?.queryRunner?.isTransactionActive) {
-      throw new OutboxUsageError("enqueue must run inside the caller's transaction (pass the transaction's EntityManager)");
+      throw new OutboxUsageError(
+        "enqueue must run inside the caller's transaction (pass the transaction's EntityManager)",
+      );
     }
-    if (!Array.isArray(notificationIds)) throw new OutboxUsageError('notificationIds must be an array');
+    if (!Array.isArray(notificationIds))
+      throw new OutboxUsageError('notificationIds must be an array');
     const ids = [...new Set(notificationIds)];
-    if (ids.length > MAX_ENQUEUE_BATCH) throw new OutboxUsageError(`at most ${MAX_ENQUEUE_BATCH} notifications per call`);
+    if (ids.length > MAX_ENQUEUE_BATCH)
+      throw new OutboxUsageError(
+        `at most ${MAX_ENQUEUE_BATCH} notifications per call`,
+      );
     if (ids.some((id) => typeof id !== 'string' || !BIGINT_ID.test(id))) {
-      throw new OutboxUsageError('notification ids must be positive integer strings');
+      throw new OutboxUsageError(
+        'notification ids must be positive integer strings',
+      );
     }
 
-    if (!this.enabled) return { enqueued: [], alreadyQueued: [], skipped: 'PUSH_DISABLED' };
-    if (ids.length === 0) return { enqueued: [], alreadyQueued: [], skipped: null };
+    if (!this.enabled)
+      return { enqueued: [], alreadyQueued: [], skipped: 'PUSH_DISABLED' };
+    if (ids.length === 0)
+      return { enqueued: [], alreadyQueued: [], skipped: null };
 
     // One statement: verify every notification exists (in the caller's
     // snapshot) and insert only if all do. The recipient comes from the

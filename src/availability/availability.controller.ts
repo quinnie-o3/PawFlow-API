@@ -35,9 +35,7 @@ import { UpdateAvailabilitySlotDto } from './dto/update-availability-slot.dto';
 @ApiBearerAuth('access-token')
 @Controller('availability')
 export class AvailabilityController {
-  constructor(
-    private readonly availabilityService: AvailabilityService,
-  ) {}
+  constructor(private readonly availabilityService: AvailabilityService) {}
 
   @Post()
   @Roles('PROVIDER_OWNER')
@@ -59,8 +57,7 @@ export class AvailabilityController {
       'Only provider owners can create slots; REJECTED or SUSPENDED providers cannot manage availability. A service owned by another provider returns 404.',
   })
   @ApiNotFoundResponse({
-    description:
-      'Provider profile or selected service was not found.',
+    description: 'Provider profile or selected service was not found.',
   })
   @ApiConflictResponse({
     description:
@@ -70,10 +67,7 @@ export class AvailabilityController {
     @CurrentUser() user: AuthenticatedUser,
     @Body() dto: CreateAvailabilitySlotDto,
   ) {
-    return this.availabilityService.createMySlot(
-      user.id,
-      dto,
-    );
+    return this.availabilityService.createMySlot(user.id, dto);
   }
 
   @Get('mine')
@@ -82,25 +76,19 @@ export class AvailabilityController {
     summary: 'Get all availability slots for my provider',
   })
   @ApiOkResponse({
-    description:
-      'Provider availability slots returned successfully.',
+    description: 'Provider availability slots returned successfully.',
   })
   @ApiUnauthorizedResponse({
     description: 'Authentication is required.',
   })
   @ApiForbiddenResponse({
-    description:
-      'Only provider owners can access this resource.',
+    description: 'Only provider owners can access this resource.',
   })
   @ApiNotFoundResponse({
     description: 'Provider profile was not found.',
   })
-  getMySlots(
-    @CurrentUser() user: AuthenticatedUser,
-  ) {
-    return this.availabilityService.getMySlots(
-      user.id,
-    );
+  getMySlots(@CurrentUser() user: AuthenticatedUser) {
+    return this.availabilityService.getMySlots(user.id);
   }
 
   @Get('mine/:id')
@@ -109,8 +97,7 @@ export class AvailabilityController {
     summary: 'Get one availability slot for my provider',
   })
   @ApiOkResponse({
-    description:
-      'Availability slot returned successfully.',
+    description: 'Availability slot returned successfully.',
   })
   @ApiBadRequestResponse({
     description: 'Availability slot ID is invalid.',
@@ -123,18 +110,14 @@ export class AvailabilityController {
       'Only provider owners can access slots (REJECTED or SUSPENDED providers cannot modify them). A slot owned by another provider returns 404.',
   })
   @ApiNotFoundResponse({
-    description:
-      'Provider profile or availability slot was not found.',
+    description: 'Provider profile or availability slot was not found.',
   })
   getMySlotById(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id', ParseBigIntIdPipe)
     slotId: string,
   ) {
-    return this.availabilityService.getMySlotById(
-      user.id,
-      slotId,
-    );
+    return this.availabilityService.getMySlotById(user.id, slotId);
   }
 
   @Patch('mine/:id')
@@ -143,8 +126,7 @@ export class AvailabilityController {
     summary: 'Update one availability slot for my provider',
   })
   @ApiOkResponse({
-    description:
-      'Availability slot updated successfully.',
+    description: 'Availability slot updated successfully.',
   })
   @ApiBadRequestResponse({
     description:
@@ -171,11 +153,7 @@ export class AvailabilityController {
     slotId: string,
     @Body() dto: UpdateAvailabilitySlotDto,
   ) {
-    return this.availabilityService.updateMySlot(
-      user.id,
-      slotId,
-      dto,
-    );
+    return this.availabilityService.updateMySlot(user.id, slotId, dto);
   }
 
   @Delete('mine/:id')
@@ -185,8 +163,7 @@ export class AvailabilityController {
     summary: 'Cancel one availability slot for my provider',
   })
   @ApiNoContentResponse({
-    description:
-      'Availability slot cancelled successfully.',
+    description: 'Availability slot cancelled successfully.',
   })
   @ApiBadRequestResponse({
     description: 'Availability slot ID is invalid.',
@@ -199,17 +176,13 @@ export class AvailabilityController {
       'Only provider owners can access slots (REJECTED or SUSPENDED providers cannot modify them). A slot owned by another provider returns 404.',
   })
   @ApiNotFoundResponse({
-    description:
-      'Provider profile or availability slot was not found.',
+    description: 'Provider profile or availability slot was not found.',
   })
   async deactivateMySlot(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id', ParseBigIntIdPipe)
     slotId: string,
   ): Promise<void> {
-    await this.availabilityService.deactivateMySlot(
-      user.id,
-      slotId,
-    );
+    await this.availabilityService.deactivateMySlot(user.id, slotId);
   }
 }

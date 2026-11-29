@@ -1,9 +1,4 @@
-import {
-  Body,
-  Controller,
-  Get,
-  Patch,
-} from '@nestjs/common';
+import { Body, Controller, Get, Patch } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiBearerAuth,
@@ -28,8 +23,7 @@ export class UsersController {
   @Get('me')
   @ApiOperation({
     summary: 'Get current user profile',
-    description:
-      'Returns the profile of the currently authenticated user.',
+    description: 'Returns the profile of the currently authenticated user.',
   })
   @ApiOkResponse({
     description: 'Current user profile returned successfully.',
@@ -67,9 +61,6 @@ export class UsersController {
     @CurrentUser() user: AuthenticatedUser,
     @Body() updateUserProfileDto: UpdateUserProfileDto,
   ) {
-    return this.usersService.updateMyProfile(
-      user.id,
-      updateUserProfileDto,
-    );
+    return this.usersService.updateMyProfile(user.id, updateUserProfileDto);
   }
 }

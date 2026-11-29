@@ -81,7 +81,7 @@ export class PublicProvidersController {
   @ApiOperation({
     summary: 'Search publicly visible providers',
     description:
-      'Paginated, server-side search over approved providers. Keyword terms match business name, provider description, or the name, description or category name of one of the provider\'s public services (case-insensitive). categoryId/minPrice/maxPrice keep providers offering at least one public service that satisfies all of them. Unknown or malformed query parameters return 400. Public endpoint; no authentication required.',
+      "Paginated, server-side search over approved providers. Keyword terms match business name, provider description, or the name, description or category name of one of the provider's public services (case-insensitive). categoryId/minPrice/maxPrice keep providers offering at least one public service that satisfies all of them. Unknown or malformed query parameters return 400. Public endpoint; no authentication required.",
   })
   @ApiOkResponse({
     description: 'Search results. An empty `items` array is a valid result.',

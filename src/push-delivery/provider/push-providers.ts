@@ -1,18 +1,33 @@
 import { createHash } from 'node:crypto';
 
 import { Logger } from '@nestjs/common';
-import { type App, applicationDefault, getApps, initializeApp } from 'firebase-admin/app';
+import {
+  type App,
+  applicationDefault,
+  getApps,
+  initializeApp,
+} from 'firebase-admin/app';
 import { getMessaging, type Message } from 'firebase-admin/messaging';
 
 import type { PushDeliveryConfig } from '../push-delivery.config';
 import { buildFcmMessage } from './fcm-message';
 import { classifyFirebaseError } from './firebase-error';
-import type { DeliveryResult, PushDestination, PushMessage, PushProvider } from './push-provider.types';
+import type {
+  DeliveryResult,
+  PushDestination,
+  PushMessage,
+  PushProvider,
+} from './push-provider.types';
 
 /** Safe log line: outcome, code, destination kind, notification id. Never the destination value or the content. */
-function describe(result: DeliveryResult, destination: PushDestination, message: PushMessage): string {
+function describe(
+  result: DeliveryResult,
+  destination: PushDestination,
+  message: PushMessage,
+): string {
   const code = 'code' in result ? ` code=${result.code}` : '';
-  const ambiguous = result.outcome === 'TRANSIENT' && result.ambiguous ? ' ambiguous' : '';
+  const ambiguous =
+    result.outcome === 'TRANSIENT' && result.ambiguous ? ' ambiguous' : '';
   return `push ${result.outcome}${code}${ambiguous} kind=${destination?.kind} notification=${message?.notificationId}`;
 }
 
@@ -66,25 +81,39 @@ export class MockPushProvider implements PushProvider {
 
   constructor(private readonly maxHistory = 200) {}
 
-  send(destination: PushDestination, message: PushMessage): Promise<DeliveryResult> {
+  send(
+    destination: PushDestination,
+    message: PushMessage,
+  ): Promise<DeliveryResult> {
     const built = buildFcmMessage(destination, message);
     if (!built.ok) {
-      const result: DeliveryResult = { outcome: built.outcome, code: built.code };
+      const result: DeliveryResult = {
+        outcome: built.outcome,
+        code: built.code,
+      };
       this.logger.warn(describe(result, destination, message));
       return Promise.resolve(result);
     }
     const result = this.outcomeFor(destination, message.notificationId);
-    const { fid: _fid, token: _token, ...rest } = built.message as Message & { fid?: string; token?: string };
+    const {
+      fid: _fid,
+      token: _token,
+      ...rest
+    } = built.message as Message & { fid?: string; token?: string };
     this.records.push({
       field: destination.kind === 'FID' ? 'fid' : 'token',
       kind: destination.kind,
-      destinationFingerprint: createHash('sha256').update(destination.value).digest('hex').slice(0, 12),
+      destinationFingerprint: createHash('sha256')
+        .update(destination.value)
+        .digest('hex')
+        .slice(0, 12),
       notificationId: message.notificationId,
       message: rest as MockSendRecord['message'],
       result,
     });
     if (this.records.length > this.maxHistory) this.records.shift();
-    if (result.outcome === 'ACCEPTED') this.logger.debug(describe(result, destination, message));
+    if (result.outcome === 'ACCEPTED')
+      this.logger.debug(describe(result, destination, message));
     else this.logger.warn(describe(result, destination, message));
     return Promise.resolve(result);
   }
@@ -98,18 +127,56 @@ export class MockPushProvider implements PushProvider {
     this.records.length = 0;
   }
 
-  private outcomeFor(destination: PushDestination, notificationId: string): DeliveryResult {
+  private outcomeFor(
+    destination: PushDestination,
+    notificationId: string,
+  ): DeliveryResult {
     const v = destination.value;
     if (v.startsWith('mockUnreg')) {
-      return { outcome: 'INVALID_DESTINATION', code: destination.kind === 'FID' ? 'messaging/installation-id-not-registered' : 'messaging/registration-token-not-registered' };
+      return {
+        outcome: 'INVALID_DESTINATION',
+        code:
+          destination.kind === 'FID'
+            ? 'messaging/installation-id-not-registered'
+            : 'messaging/registration-token-not-registered',
+      };
     }
-    if (v.startsWith('mockInvArg')) return { outcome: 'INVALID_REQUEST', code: 'messaging/invalid-argument' };
-    if (v.startsWith('mockPayload')) return { outcome: 'INVALID_PAYLOAD', code: 'messaging/payload-size-limit-exceeded' };
-    if (v.startsWith('mockUnavail')) return { outcome: 'TRANSIENT', code: 'messaging/server-unavailable', ambiguous: false, retryAfterMs: null };
-    if (v.startsWith('mockTimeout')) return { outcome: 'TRANSIENT', code: 'app/network-timeout', ambiguous: true, retryAfterMs: null };
-    if (v.startsWith('mockRate')) return { outcome: 'RATE_LIMITED', code: 'messaging/message-rate-exceeded', retryAfterMs: 60_000 };
-    if (v.startsWith('mockAuth')) return { outcome: 'CONFIGURATION', code: 'messaging/third-party-auth-error' };
-    return { outcome: 'ACCEPTED', providerMessageId: `mock/${notificationId}/${++this.seq}` };
+    if (v.startsWith('mockInvArg'))
+      return { outcome: 'INVALID_REQUEST', code: 'messaging/invalid-argument' };
+    if (v.startsWith('mockPayload'))
+      return {
+        outcome: 'INVALID_PAYLOAD',
+        code: 'messaging/payload-size-limit-exceeded',
+      };
+    if (v.startsWith('mockUnavail'))
+      return {
+        outcome: 'TRANSIENT',
+        code: 'messaging/server-unavailable',
+        ambiguous: false,
+        retryAfterMs: null,
+      };
+    if (v.startsWith('mockTimeout'))
+      return {
+        outcome: 'TRANSIENT',
+        code: 'app/network-timeout',
+        ambiguous: true,
+        retryAfterMs: null,
+      };
+    if (v.startsWith('mockRate'))
+      return {
+        outcome: 'RATE_LIMITED',
+        code: 'messaging/message-rate-exceeded',
+        retryAfterMs: 60_000,
+      };
+    if (v.startsWith('mockAuth'))
+      return {
+        outcome: 'CONFIGURATION',
+        code: 'messaging/third-party-auth-error',
+      };
+    return {
+      outcome: 'ACCEPTED',
+      providerMessageId: `mock/${notificationId}/${++this.seq}`,
+    };
   }
 }
 
@@ -128,7 +195,12 @@ export interface FirebaseSdk {
   getMessaging: (app: App) => MessagingClient;
 }
 
-export const DEFAULT_FIREBASE_SDK: FirebaseSdk = { getApps, initializeApp, applicationDefault, getMessaging };
+export const DEFAULT_FIREBASE_SDK: FirebaseSdk = {
+  getApps,
+  initializeApp,
+  applicationDefault,
+  getMessaging,
+};
 
 /** Name of the one Firebase app PawFlow creates (reused across module re-initialization). */
 export const FIREBASE_PUSH_APP_NAME = 'pawflow-push';
@@ -151,11 +223,24 @@ export class FirebaseMessagingFactory {
 
   get(): MessagingClient {
     if (!this.client) {
-      const existing = this.sdk.getApps().find((app) => app.name === FIREBASE_PUSH_APP_NAME);
+      const existing = this.sdk
+        .getApps()
+        .find((app) => app.name === FIREBASE_PUSH_APP_NAME);
       if (existing && existing.options.projectId !== this.projectId) {
-        throw Object.assign(new Error('Firebase app already initialized for another project'), { code: 'pawflow/firebase-app-conflict' });
+        throw Object.assign(
+          new Error('Firebase app already initialized for another project'),
+          { code: 'pawflow/firebase-app-conflict' },
+        );
       }
-      const app = existing ?? this.sdk.initializeApp({ credential: this.sdk.applicationDefault(), projectId: this.projectId }, FIREBASE_PUSH_APP_NAME);
+      const app =
+        existing ??
+        this.sdk.initializeApp(
+          {
+            credential: this.sdk.applicationDefault(),
+            projectId: this.projectId,
+          },
+          FIREBASE_PUSH_APP_NAME,
+        );
       this.client = this.sdk.getMessaging(app);
     }
     return this.client;
@@ -180,10 +265,16 @@ export class FirebasePushProvider implements PushProvider {
     private readonly clock: () => number = Date.now,
   ) {}
 
-  async send(destination: PushDestination, message: PushMessage): Promise<DeliveryResult> {
+  async send(
+    destination: PushDestination,
+    message: PushMessage,
+  ): Promise<DeliveryResult> {
     const built = buildFcmMessage(destination, message, this.clock());
     if (!built.ok) {
-      const result: DeliveryResult = { outcome: built.outcome, code: built.code };
+      const result: DeliveryResult = {
+        outcome: built.outcome,
+        code: built.code,
+      };
       this.logger.warn(describe(result, destination, message));
       return result;
     }
@@ -196,17 +287,29 @@ export class FirebasePushProvider implements PushProvider {
       const sending = Promise.resolve().then(() => client.send(built.message));
       sending.catch(() => undefined); // a late failure after a timeout must not become an unhandled rejection
       const timeout = new Promise<never>((_, reject) => {
-        timer = setTimeout(() => reject(Object.assign(new Error('send timeout'), { code: 'pawflow/send-timeout' })), this.timeoutMs);
+        timer = setTimeout(
+          () =>
+            reject(
+              Object.assign(new Error('send timeout'), {
+                code: 'pawflow/send-timeout',
+              }),
+            ),
+          this.timeoutMs,
+        );
       });
       const id = await Promise.race([sending, timeout]);
-      result = { outcome: 'ACCEPTED', providerMessageId: typeof id === 'string' ? id.slice(0, 200) : '' };
+      result = {
+        outcome: 'ACCEPTED',
+        providerMessageId: typeof id === 'string' ? id.slice(0, 200) : '',
+      };
     } catch (error) {
       result = classifyFirebaseError(error, this.clock());
     } finally {
       if (timer) clearTimeout(timer);
     }
 
-    if (result.outcome === 'ACCEPTED') this.logger.debug(describe(result, destination, message));
+    if (result.outcome === 'ACCEPTED')
+      this.logger.debug(describe(result, destination, message));
     else this.logger.warn(describe(result, destination, message));
     return result;
   }
@@ -219,10 +322,16 @@ export class FirebasePushProvider implements PushProvider {
  * factory, and even then nothing is initialized or contacted until the
  * first send. `mock` is refused in deployed environments by the config.
  */
-export function createPushProvider(config: PushDeliveryConfig, sdk: FirebaseSdk = DEFAULT_FIREBASE_SDK): PushProvider {
+export function createPushProvider(
+  config: PushDeliveryConfig,
+  sdk: FirebaseSdk = DEFAULT_FIREBASE_SDK,
+): PushProvider {
   switch (config.mode) {
     case 'firebase':
-      return new FirebasePushProvider(new FirebaseMessagingFactory(config.firebaseProjectId!, sdk), config.sendTimeoutMs);
+      return new FirebasePushProvider(
+        new FirebaseMessagingFactory(config.firebaseProjectId!, sdk),
+        config.sendTimeoutMs,
+      );
     case 'mock':
       return new MockPushProvider();
     default:

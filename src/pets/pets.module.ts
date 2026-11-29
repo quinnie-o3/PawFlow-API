@@ -9,13 +9,7 @@ import { PetsController } from './pets.controller';
 import { PetsService } from './pets.service';
 
 @Module({
-  imports: [
-    TypeOrmModule.forFeature([
-      PetType,
-      Pet,
-    ]),
-    AuthModule,
-  ],
+  imports: [TypeOrmModule.forFeature([PetType, Pet]), AuthModule],
   controllers: [PetsController, PetTypesController],
   providers: [PetsService],
   exports: [PetsService],

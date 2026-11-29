@@ -13,12 +13,13 @@ import {
 import { Complaint } from '../complaints/entities/complaint.entity';
 import { Provider } from '../providers/entities/provider.entity';
 import { Review } from '../reviews/entities/review.entity';
-import {
-  type AdminActivityAction,
-} from './admin-activity-log.constants';
+import { type AdminActivityAction } from './admin-activity-log.constants';
 import { AdminActivityLogService } from './admin-activity-log.service';
 import { AdminComplaintActionDto } from './dto/admin-complaint-action.dto';
-import { AdminComplaintQueryDto, ComplaintStatus } from './dto/admin-complaint-query.dto';
+import {
+  AdminComplaintQueryDto,
+  ComplaintStatus,
+} from './dto/admin-complaint-query.dto';
 import {
   AdminProviderQueryDto,
   ProviderApprovalStatus,
@@ -497,9 +498,7 @@ export class AdminService {
     });
   }
 
-  private createSafeProviderQuery(
-    providersRepository: Repository<Provider>,
-  ) {
+  private createSafeProviderQuery(providersRepository: Repository<Provider>) {
     return providersRepository
       .createQueryBuilder('provider')
       .innerJoinAndSelect('provider.owner', 'owner')
@@ -524,29 +523,31 @@ export class AdminService {
   }
 
   private createSafeReviewQuery(reviewsRepository: Repository<Review>) {
-    return reviewsRepository
-      .createQueryBuilder('review')
-      .innerJoinAndSelect('review.booking', 'booking')
-      // Same query, no per-row lookup: only the responder's id and name.
-      .leftJoin('review.respondedByUser', 'responder')
-      .select([
-        'review.id',
-        'review.bookingId',
-        'review.rating',
-        'review.comment',
-        'review.providerResponse',
-        'review.respondedAt',
-        'responder.id',
-        'responder.fullName',
-        'review.isVisible',
-        'review.createdAt',
-        'review.updatedAt',
-        'booking.id',
-        'booking.customerId',
-        'booking.providerId',
-        'booking.serviceId',
-        'booking.status',
-      ]);
+    return (
+      reviewsRepository
+        .createQueryBuilder('review')
+        .innerJoinAndSelect('review.booking', 'booking')
+        // Same query, no per-row lookup: only the responder's id and name.
+        .leftJoin('review.respondedByUser', 'responder')
+        .select([
+          'review.id',
+          'review.bookingId',
+          'review.rating',
+          'review.comment',
+          'review.providerResponse',
+          'review.respondedAt',
+          'responder.id',
+          'responder.fullName',
+          'review.isVisible',
+          'review.createdAt',
+          'review.updatedAt',
+          'booking.id',
+          'booking.customerId',
+          'booking.providerId',
+          'booking.serviceId',
+          'booking.status',
+        ])
+    );
   }
 
   private toSafeProviderResponse(provider: Provider): ProviderAdminResponse {
@@ -580,7 +581,10 @@ export class AdminService {
       comment: review.comment,
       providerResponse: review.providerResponse,
       respondedBy: review.respondedByUser
-        ? { id: review.respondedByUser.id, fullName: review.respondedByUser.fullName }
+        ? {
+            id: review.respondedByUser.id,
+            fullName: review.respondedByUser.fullName,
+          }
         : null,
       respondedAt: review.respondedAt,
       isVisible: review.isVisible,

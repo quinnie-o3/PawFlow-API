@@ -3,7 +3,10 @@ import { createHash, randomBytes } from 'node:crypto';
 import type { ConfigService } from '@nestjs/config';
 import { type EntityManager, IsNull } from 'typeorm';
 
-import { AuthSession, type SessionRevokeReason } from './entities/auth-session.entity';
+import {
+  AuthSession,
+  type SessionRevokeReason,
+} from './entities/auth-session.entity';
 
 /** Access tokens are short-lived; revocation is enforced on every request through `sid`. */
 export const DEFAULT_ACCESS_TOKEN_TTL_SECONDS = 15 * 60;
@@ -14,7 +17,8 @@ export const DEFAULT_REFRESH_SESSION_TTL_SECONDS = 30 * 24 * 60 * 60;
 /** Opaque refresh token: 32 random bytes, base64url (43 characters). */
 export const REFRESH_TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function positiveSeconds(
   config: ConfigService,
@@ -27,11 +31,19 @@ function positiveSeconds(
 }
 
 export function accessTokenTtlSeconds(config: ConfigService): number {
-  return positiveSeconds(config, 'JWT_ACCESS_TOKEN_TTL_SECONDS', DEFAULT_ACCESS_TOKEN_TTL_SECONDS);
+  return positiveSeconds(
+    config,
+    'JWT_ACCESS_TOKEN_TTL_SECONDS',
+    DEFAULT_ACCESS_TOKEN_TTL_SECONDS,
+  );
 }
 
 export function refreshSessionTtlSeconds(config: ConfigService): number {
-  return positiveSeconds(config, 'REFRESH_SESSION_TTL_SECONDS', DEFAULT_REFRESH_SESSION_TTL_SECONDS);
+  return positiveSeconds(
+    config,
+    'REFRESH_SESSION_TTL_SECONDS',
+    DEFAULT_REFRESH_SESSION_TTL_SECONDS,
+  );
 }
 
 export function generateRefreshToken(): string {
@@ -60,7 +72,10 @@ export async function revokeUserSessions(
 ): Promise<number> {
   const result = await manager
     .getRepository(AuthSession)
-    .update({ userId, revokedAt: IsNull() }, { revokedAt: now, revokedReason: reason });
+    .update(
+      { userId, revokedAt: IsNull() },
+      { revokedAt: now, revokedReason: reason },
+    );
 
   return result.affected ?? 0;
 }

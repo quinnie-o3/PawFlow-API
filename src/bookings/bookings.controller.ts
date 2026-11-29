@@ -1,11 +1,4 @@
-import {
-  Body,
-  Controller,
-  Get,
-  Param,
-  Post,
-  Res,
-} from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Res } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiBearerAuth,
@@ -66,9 +59,7 @@ const PROVIDER_FORBIDDEN =
 @ApiUnauthorizedResponse({ description: 'Authentication is required.' })
 @Controller('bookings')
 export class BookingsController {
-  constructor(
-    private readonly bookingsService: BookingsService,
-  ) {}
+  constructor(private readonly bookingsService: BookingsService) {}
 
   @Post()
   @Roles('CUSTOMER')
@@ -289,7 +280,9 @@ export class BookingsController {
   @ApiForbiddenResponse({
     description: `${PROVIDER_FORBIDDEN} The provider is not APPROVED (PENDING, REJECTED or SUSPENDED); checked after ownership and before the booking status.`,
   })
-  @ApiNotFoundResponse({ description: 'Booking or provider profile was not found.' })
+  @ApiNotFoundResponse({
+    description: 'Booking or provider profile was not found.',
+  })
   @ApiConflictResponse({
     description: 'Only a PENDING_CONFIRMATION booking can be confirmed.',
   })
@@ -348,7 +341,9 @@ export class BookingsController {
   })
   @ApiBadRequestResponse({ description: 'Booking ID is invalid.' })
   @ApiForbiddenResponse({ description: PROVIDER_FORBIDDEN })
-  @ApiNotFoundResponse({ description: 'Booking or provider profile was not found.' })
+  @ApiNotFoundResponse({
+    description: 'Booking or provider profile was not found.',
+  })
   @ApiConflictResponse({
     description: 'Only a CONFIRMED booking can be completed.',
   })
@@ -377,7 +372,9 @@ export class BookingsController {
     description: 'Booking ID or no-show reason is invalid.',
   })
   @ApiForbiddenResponse({ description: PROVIDER_FORBIDDEN })
-  @ApiNotFoundResponse({ description: 'Booking or provider profile was not found.' })
+  @ApiNotFoundResponse({
+    description: 'Booking or provider profile was not found.',
+  })
   @ApiConflictResponse({
     description: 'Only a CONFIRMED booking can be marked as no-show.',
   })

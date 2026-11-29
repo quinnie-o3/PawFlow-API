@@ -119,7 +119,9 @@ export class PublicProvidersService {
    */
   async searchPublicProviders(
     query: PublicProviderSearchQueryDto,
-  ): Promise<PaginatedResult<PublicProviderSearchItem, PublicProviderSearchEcho>> {
+  ): Promise<
+    PaginatedResult<PublicProviderSearchItem, PublicProviderSearchEcho>
+  > {
     const hasOfferFilter =
       query.categoryId !== undefined ||
       query.minPrice !== undefined ||
@@ -241,9 +243,7 @@ export class PublicProvidersService {
   }
 
   /** Explicit public projection: owner, phone and approval metadata are never selected. */
-  private selectPublicProviderColumns(
-    builder: SelectQueryBuilder<Provider>,
-  ) {
+  private selectPublicProviderColumns(builder: SelectQueryBuilder<Provider>) {
     return builder
       .select('provider.id', 'id')
       .addSelect('provider.businessName', 'businessName')

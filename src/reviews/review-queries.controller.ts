@@ -1,8 +1,4 @@
-import {
-  Controller,
-  Get,
-  Param,
-} from '@nestjs/common';
+import { Controller, Get, Param } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiBearerAuth,
@@ -24,9 +20,7 @@ import { Public } from '../auth/decorators/public.decorator';
 @ApiTags('Reviews')
 @Controller('reviews')
 export class ReviewQueriesController {
-  constructor(
-    private readonly reviewsService: ReviewsService,
-  ) {}
+  constructor(private readonly reviewsService: ReviewsService) {}
 
   @Get('mine')
   @Roles('CUSTOMER')
@@ -45,9 +39,7 @@ export class ReviewQueriesController {
   @ApiForbiddenResponse({
     description: 'Only customers can access their review history.',
   })
-  getMyReviews(
-    @CurrentUser() user: AuthenticatedUser,
-  ) {
+  getMyReviews(@CurrentUser() user: AuthenticatedUser) {
     return this.reviewsService.getMyReviews(user.id);
   }
 

@@ -1,7 +1,14 @@
 import type { INestApplication } from '@nestjs/common';
-import { DocumentBuilder, SwaggerModule, type OpenAPIObject } from '@nestjs/swagger';
+import {
+  DocumentBuilder,
+  SwaggerModule,
+  type OpenAPIObject,
+} from '@nestjs/swagger';
 
-import { REQUEST_ID_HEADER, REQUEST_ID_PATTERN } from '../observability/request-id';
+import {
+  REQUEST_ID_HEADER,
+  REQUEST_ID_PATTERN,
+} from '../observability/request-id';
 
 /**
  * P3-BE12 release contract: the ONE place that builds the PawFlow OpenAPI
@@ -17,7 +24,16 @@ export const BEARER_SCHEME = 'access-token';
 /** Paths whose operations skip the API-wide rate limits (`@SkipApiRateLimit`). */
 export const RATE_LIMIT_EXEMPT_PREFIXES = ['/api/health/'];
 
-const HTTP_METHODS = ['get', 'put', 'post', 'delete', 'options', 'head', 'patch', 'trace'] as const;
+const HTTP_METHODS = [
+  'get',
+  'put',
+  'post',
+  'delete',
+  'options',
+  'head',
+  'patch',
+  'trace',
+] as const;
 
 export function buildOpenApiConfig(): Omit<OpenAPIObject, 'paths'> {
   return new DocumentBuilder()
@@ -38,9 +54,16 @@ export function buildOpenApiConfig(): Omit<OpenAPIObject, 'paths'> {
         'Optional client correlation ID: 8-128 characters from [A-Za-z0-9._:-], starting with a letter or digit. ' +
         'Kept when valid, otherwise replaced by a server-generated UUID. Every response (including errors) ' +
         'returns the authoritative value in the X-Request-ID response header; quote it when reporting a problem.',
-      schema: { type: 'string', pattern: REQUEST_ID_PATTERN.source, maxLength: 128 },
+      schema: {
+        type: 'string',
+        pattern: REQUEST_ID_PATTERN.source,
+        maxLength: 128,
+      },
     })
-    .addBearerAuth({ type: 'http', scheme: 'bearer', bearerFormat: 'JWT' }, BEARER_SCHEME)
+    .addBearerAuth(
+      { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' },
+      BEARER_SCHEME,
+    )
     .build();
 }
 
@@ -54,16 +77,20 @@ export function buildOpenApiConfig(): Omit<OpenAPIObject, 'paths'> {
  *   content (except the health endpoints, which document their own bodies).
  * Pure function of its input (deterministic export).
  */
-export function applyCrossCuttingContract(document: OpenAPIObject): OpenAPIObject {
+export function applyCrossCuttingContract(
+  document: OpenAPIObject,
+): OpenAPIObject {
   const components = (document.components ??= {});
   components.headers = {
     ...components.headers,
     XRequestId: {
-      description: 'Correlation ID of this request (client value when valid, otherwise server-generated).',
+      description:
+        'Correlation ID of this request (client value when valid, otherwise server-generated).',
       schema: { type: 'string' },
     },
     RetryAfter: {
-      description: 'Seconds to wait before retrying (sent with RATE_LIMITED and RATE_LIMIT_UNAVAILABLE).',
+      description:
+        'Seconds to wait before retrying (sent with RATE_LIMITED and RATE_LIMIT_UNAVAILABLE).',
       schema: { type: 'integer', minimum: 1 },
     },
   };
@@ -75,8 +102,12 @@ export function applyCrossCuttingContract(document: OpenAPIObject): OpenAPIObjec
       properties: {
         statusCode: { type: 'integer', example: 404 },
         message: {
-          description: 'English, for developers and logs. DTO validation returns an array of messages.',
-          oneOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' } }],
+          description:
+            'English, for developers and logs. DTO validation returns an array of messages.',
+          oneOf: [
+            { type: 'string' },
+            { type: 'array', items: { type: 'string' } },
+          ],
         },
         error: { type: 'string', example: 'Not Found' },
         code: {
@@ -85,25 +116,43 @@ export function applyCrossCuttingContract(document: OpenAPIObject): OpenAPIObjec
             'Machine-readable reason where defined, e.g. RATE_LIMITED, RATE_LIMIT_UNAVAILABLE, TURNSTILE_REQUIRED, ' +
             'TURNSTILE_INVALID, TURNSTILE_EXPIRED, TURNSTILE_UNAVAILABLE.',
         },
-        retryAfterSeconds: { type: 'integer', description: 'Present on 429 RATE_LIMITED and 503 RATE_LIMIT_UNAVAILABLE.' },
+        retryAfterSeconds: {
+          type: 'integer',
+          description:
+            'Present on 429 RATE_LIMITED and 503 RATE_LIMIT_UNAVAILABLE.',
+        },
       },
     },
   };
 
-  const errorContent = { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } };
+  const errorContent = {
+    'application/json': {
+      schema: { $ref: '#/components/schemas/ErrorResponse' },
+    },
+  };
 
   for (const [path, item] of Object.entries(document.paths)) {
-    const limited = !RATE_LIMIT_EXEMPT_PREFIXES.some((prefix) => path.startsWith(prefix));
+    const limited = !RATE_LIMIT_EXEMPT_PREFIXES.some((prefix) =>
+      path.startsWith(prefix),
+    );
     for (const method of HTTP_METHODS) {
       const operation = item[method];
       if (!operation) continue;
       const responses = (operation.responses ??= {});
 
       if (limited) {
-        const tooMany = (responses['429'] ??= { description: 'Too many requests (API-wide rate limit).' }) as { description: string };
-        if (!tooMany.description.includes('RATE_LIMITED')) tooMany.description += ' `code: RATE_LIMITED`, `retryAfterSeconds`; `Retry-After` header.';
-        const unavailable = (responses['503'] ??= { description: 'Service unavailable.' }) as { description: string };
-        if (!unavailable.description.includes('RATE_LIMIT_UNAVAILABLE')) unavailable.description += ' Also `code: RATE_LIMIT_UNAVAILABLE` when the rate-limit store is unavailable (fail-closed).';
+        const tooMany = (responses['429'] ??= {
+          description: 'Too many requests (API-wide rate limit).',
+        }) as { description: string };
+        if (!tooMany.description.includes('RATE_LIMITED'))
+          tooMany.description +=
+            ' `code: RATE_LIMITED`, `retryAfterSeconds`; `Retry-After` header.';
+        const unavailable = (responses['503'] ??= {
+          description: 'Service unavailable.',
+        }) as { description: string };
+        if (!unavailable.description.includes('RATE_LIMIT_UNAVAILABLE'))
+          unavailable.description +=
+            ' Also `code: RATE_LIMIT_UNAVAILABLE` when the rate-limit store is unavailable (fail-closed).';
       }
 
       for (const [status, response] of Object.entries(responses)) {
@@ -111,10 +160,13 @@ export function applyCrossCuttingContract(document: OpenAPIObject): OpenAPIObjec
         response.headers = {
           ...response.headers,
           'X-Request-ID': { $ref: '#/components/headers/XRequestId' },
-          ...(limited && (status === '429' || status === '503') ? { 'Retry-After': { $ref: '#/components/headers/RetryAfter' } } : {}),
+          ...(limited && (status === '429' || status === '503')
+            ? { 'Retry-After': { $ref: '#/components/headers/RetryAfter' } }
+            : {}),
         };
         // Health responses have their own documented bodies (not ErrorResponse).
-        if (limited && /^[45]/.test(status) && !response.content) response.content = errorContent;
+        if (limited && /^[45]/.test(status) && !response.content)
+          response.content = errorContent;
       }
     }
   }
@@ -123,5 +175,7 @@ export function applyCrossCuttingContract(document: OpenAPIObject): OpenAPIObjec
 
 /** The PawFlow OpenAPI document of `app` (the global `api` prefix must already be set). */
 export function createOpenApiDocument(app: INestApplication): OpenAPIObject {
-  return applyCrossCuttingContract(SwaggerModule.createDocument(app, buildOpenApiConfig()));
+  return applyCrossCuttingContract(
+    SwaggerModule.createDocument(app, buildOpenApiConfig()),
+  );
 }

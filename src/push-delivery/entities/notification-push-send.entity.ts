@@ -11,19 +11,44 @@
  * - Holds no FID / token value, no message content, no provider message id.
  * - Written only by the lease holder of the job (fenced insert in PushJobStore).
  */
-import { Check, Column, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn, Unique } from 'typeorm';
+import {
+  Check,
+  Column,
+  Entity,
+  Index,
+  JoinColumn,
+  ManyToOne,
+  PrimaryGeneratedColumn,
+  Unique,
+} from 'typeorm';
 
 import { PushDevice } from '../../push-devices/entities/push-device.entity';
 import { NotificationDelivery } from './notification-delivery.entity';
 
-export const DEVICE_FINAL_OUTCOMES = ['ACCEPTED', 'INVALID_DESTINATION', 'INVALID_REQUEST'] as const;
+export const DEVICE_FINAL_OUTCOMES = [
+  'ACCEPTED',
+  'INVALID_DESTINATION',
+  'INVALID_REQUEST',
+] as const;
 export type DeviceFinalOutcome = (typeof DEVICE_FINAL_OUTCOMES)[number];
 
 @Entity({ name: 'notification_push_sends' })
-@Unique('uq_notification_push_sends_delivery_device', ['deliveryId', 'pushDeviceId'])
-@Check('chk_notification_push_sends_outcome', `"outcome" IN ('ACCEPTED', 'INVALID_DESTINATION', 'INVALID_REQUEST')`)
-@Check('chk_notification_push_sends_code', `"provider_code" IS NULL OR "provider_code" ~ '^[A-Za-z0-9/._:-]{1,100}$'`)
-@Check('chk_notification_push_sends_code_outcome', `("outcome" = 'ACCEPTED') = ("provider_code" IS NULL)`)
+@Unique('uq_notification_push_sends_delivery_device', [
+  'deliveryId',
+  'pushDeviceId',
+])
+@Check(
+  'chk_notification_push_sends_outcome',
+  `"outcome" IN ('ACCEPTED', 'INVALID_DESTINATION', 'INVALID_REQUEST')`,
+)
+@Check(
+  'chk_notification_push_sends_code',
+  `"provider_code" IS NULL OR "provider_code" ~ '^[A-Za-z0-9/._:-]{1,100}$'`,
+)
+@Check(
+  'chk_notification_push_sends_code_outcome',
+  `("outcome" = 'ACCEPTED') = ("provider_code" IS NULL)`,
+)
 @Check('chk_notification_push_sends_attempt', `"attempt" BETWEEN 1 AND 1000`)
 @Index('idx_notification_push_sends_device', ['pushDeviceId'])
 export class NotificationPushSend {
@@ -43,7 +68,12 @@ export class NotificationPushSend {
   outcome!: DeviceFinalOutcome;
 
   /** Sanitized provider code for failures (null for ACCEPTED). */
-  @Column({ name: 'provider_code', type: 'varchar', length: 100, nullable: true })
+  @Column({
+    name: 'provider_code',
+    type: 'varchar',
+    length: 100,
+    nullable: true,
+  })
   providerCode!: string | null;
 
   @Column({ type: 'integer' })
@@ -58,14 +88,22 @@ export class NotificationPushSend {
 
   @ManyToOne(() => NotificationDelivery, { onDelete: 'CASCADE' })
   @JoinColumn([
-    { name: 'delivery_id', referencedColumnName: 'id', foreignKeyConstraintName: 'fk_notification_push_sends_delivery' },
+    {
+      name: 'delivery_id',
+      referencedColumnName: 'id',
+      foreignKeyConstraintName: 'fk_notification_push_sends_delivery',
+    },
     { name: 'recipient_user_id', referencedColumnName: 'recipientUserId' },
   ])
   delivery!: NotificationDelivery;
 
   @ManyToOne(() => PushDevice, { onDelete: 'CASCADE' })
   @JoinColumn([
-    { name: 'push_device_id', referencedColumnName: 'id', foreignKeyConstraintName: 'fk_notification_push_sends_device' },
+    {
+      name: 'push_device_id',
+      referencedColumnName: 'id',
+      foreignKeyConstraintName: 'fk_notification_push_sends_device',
+    },
     { name: 'recipient_user_id', referencedColumnName: 'userId' },
   ])
   device!: PushDevice;

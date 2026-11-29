@@ -42,7 +42,13 @@ export const RETRY_JITTER = 0.2;
 /** Poll back-off cap after failed ticks (e.g. database unavailable). */
 export const MAX_POLL_BACKOFF_MS = 60_000;
 
-function integer(config: Pick<ConfigService, 'get'>, key: string, fallback: number, min: number, max: number): number {
+function integer(
+  config: Pick<ConfigService, 'get'>,
+  key: string,
+  fallback: number,
+  min: number,
+  max: number,
+): number {
   const raw = config.get<string>(key)?.trim();
   const value = raw ? Number(raw) : fallback;
   if (!Number.isInteger(value) || value < min || value > max) {
@@ -51,24 +57,59 @@ function integer(config: Pick<ConfigService, 'get'>, key: string, fallback: numb
   return value;
 }
 
-export function loadPushWorkerConfig(config: Pick<ConfigService, 'get'>, delivery: PushDeliveryConfig): PushWorkerConfig {
-  const enabledRaw = config.get<string>('PUSH_WORKER_ENABLED')?.trim().toLowerCase() || 'false';
-  if (!['true', 'false'].includes(enabledRaw)) throw new Error('PUSH_WORKER_ENABLED must be true or false');
+export function loadPushWorkerConfig(
+  config: Pick<ConfigService, 'get'>,
+  delivery: PushDeliveryConfig,
+): PushWorkerConfig {
+  const enabledRaw =
+    config.get<string>('PUSH_WORKER_ENABLED')?.trim().toLowerCase() || 'false';
+  if (!['true', 'false'].includes(enabledRaw))
+    throw new Error('PUSH_WORKER_ENABLED must be true or false');
   const enabled = enabledRaw === 'true';
   if (enabled && delivery.mode === 'disabled') {
-    throw new Error('PUSH_WORKER_ENABLED=true requires PUSH_DELIVERY_MODE other than "disabled"');
+    throw new Error(
+      'PUSH_WORKER_ENABLED=true requires PUSH_DELIVERY_MODE other than "disabled"',
+    );
   }
 
-  const leaseSeconds = integer(config, 'PUSH_WORKER_LEASE_SECONDS', 120, 10, 3_600);
+  const leaseSeconds = integer(
+    config,
+    'PUSH_WORKER_LEASE_SECONDS',
+    120,
+    10,
+    3_600,
+  );
   if (leaseSeconds * 1000 < 3 * delivery.sendTimeoutMs) {
-    throw new Error('PUSH_WORKER_LEASE_SECONDS must be at least 3 x PUSH_SEND_TIMEOUT_MS');
+    throw new Error(
+      'PUSH_WORKER_LEASE_SECONDS must be at least 3 x PUSH_SEND_TIMEOUT_MS',
+    );
   }
-  const jobTimeoutMs = integer(config, 'PUSH_WORKER_JOB_TIMEOUT_MS', 60_000, 1_000, 3_600_000);
+  const jobTimeoutMs = integer(
+    config,
+    'PUSH_WORKER_JOB_TIMEOUT_MS',
+    60_000,
+    1_000,
+    3_600_000,
+  );
   if (jobTimeoutMs < delivery.sendTimeoutMs) {
-    throw new Error('PUSH_WORKER_JOB_TIMEOUT_MS must be at least PUSH_SEND_TIMEOUT_MS');
+    throw new Error(
+      'PUSH_WORKER_JOB_TIMEOUT_MS must be at least PUSH_SEND_TIMEOUT_MS',
+    );
   }
-  const retryBaseMs = integer(config, 'PUSH_RETRY_BASE_MS', 30_000, 1_000, 600_000);
-  const retryMaxMs = integer(config, 'PUSH_RETRY_MAX_MS', 3_600_000, retryBaseMs, 21_600_000);
+  const retryBaseMs = integer(
+    config,
+    'PUSH_RETRY_BASE_MS',
+    30_000,
+    1_000,
+    600_000,
+  );
+  const retryMaxMs = integer(
+    config,
+    'PUSH_RETRY_MAX_MS',
+    3_600_000,
+    retryBaseMs,
+    21_600_000,
+  );
 
   return {
     enabled,
@@ -79,6 +120,12 @@ export function loadPushWorkerConfig(config: Pick<ConfigService, 'get'>, deliver
     maxAttempts: integer(config, 'PUSH_DELIVERY_MAX_ATTEMPTS', 8, 1, 20),
     retryBaseMs,
     retryMaxMs,
-    shutdownGraceMs: integer(config, 'PUSH_WORKER_SHUTDOWN_GRACE_MS', 10_000, 0, 60_000),
+    shutdownGraceMs: integer(
+      config,
+      'PUSH_WORKER_SHUTDOWN_GRACE_MS',
+      10_000,
+      0,
+      60_000,
+    ),
   };
 }

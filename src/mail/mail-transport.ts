@@ -75,9 +75,13 @@ export class FileMailTransport implements MailTransport {
   send(message: MailMessage & { from: string }): Promise<void> {
     const file = join(this.directory, `${Date.now()}-${randomUUID()}.json`);
 
-    writeFileSync(file, JSON.stringify({ ...message, sentAt: new Date().toISOString() }, null, 2), {
-      mode: 0o600,
-    });
+    writeFileSync(
+      file,
+      JSON.stringify({ ...message, sentAt: new Date().toISOString() }, null, 2),
+      {
+        mode: 0o600,
+      },
+    );
 
     return Promise.resolve();
   }
@@ -88,7 +92,9 @@ function flag(value: string | undefined): boolean {
 }
 
 export function createMailTransport(config: ConfigService): MailTransport {
-  const kind = (config.get<string>('MAIL_TRANSPORT') ?? 'disabled').trim().toLowerCase();
+  const kind = (config.get<string>('MAIL_TRANSPORT') ?? 'disabled')
+    .trim()
+    .toLowerCase();
 
   switch (kind) {
     case 'disabled':
@@ -98,10 +104,14 @@ export function createMailTransport(config: ConfigService): MailTransport {
     case 'file': {
       // P3-BE11: staging is a deployed environment too.
       if (isDeployedEnvironment(config.get<string>('NODE_ENV'))) {
-        throw new Error(`MAIL_TRANSPORT=file is not allowed when NODE_ENV=${config.get<string>('NODE_ENV')?.trim().toLowerCase()}`);
+        throw new Error(
+          `MAIL_TRANSPORT=file is not allowed when NODE_ENV=${config.get<string>('NODE_ENV')?.trim().toLowerCase()}`,
+        );
       }
 
-      return new FileMailTransport(resolve(config.getOrThrow<string>('MAIL_OUTBOX_DIR')));
+      return new FileMailTransport(
+        resolve(config.getOrThrow<string>('MAIL_OUTBOX_DIR')),
+      );
     }
 
     case 'smtp': {
@@ -135,6 +145,8 @@ export function createMailTransport(config: ConfigService): MailTransport {
     }
 
     default:
-      throw new Error(`Unsupported MAIL_TRANSPORT "${kind}" (expected disabled, smtp or file)`);
+      throw new Error(
+        `Unsupported MAIL_TRANSPORT "${kind}" (expected disabled, smtp or file)`,
+      );
   }
 }

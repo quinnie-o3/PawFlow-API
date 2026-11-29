@@ -32,11 +32,7 @@ export function toNumberIfNumericString(value: unknown): unknown {
  * Every other value is returned unchanged for `isPostgresBigIntId` to judge.
  */
 export function toBigIntIdStringIfSafeInteger(value: unknown): unknown {
-  if (
-    typeof value === 'number' &&
-    Number.isSafeInteger(value) &&
-    value > 0
-  ) {
+  if (typeof value === 'number' && Number.isSafeInteger(value) && value > 0) {
     return String(value);
   }
 

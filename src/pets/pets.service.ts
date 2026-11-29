@@ -1,7 +1,4 @@
-import {
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 
@@ -24,10 +21,7 @@ export class PetsService {
     private readonly ownershipService: OwnershipService,
   ) {}
 
-  async createPet(
-    user: AuthenticatedUser,
-    createPetDto: CreatePetDto,
-  ) {
+  async createPet(user: AuthenticatedUser, createPetDto: CreatePetDto) {
     const petType = await this.petTypesRepository.findOne({
       where: { id: createPetDto.petTypeId, status: 'ACTIVE' },
     });
@@ -84,10 +78,7 @@ export class PetsService {
     });
   }
 
-  async getMyPetById(
-    user: AuthenticatedUser,
-    petId: string,
-  ) {
+  async getMyPetById(user: AuthenticatedUser, petId: string) {
     const pet = await this.petsRepository.findOne({
       where: {
         id: petId,
@@ -172,10 +163,7 @@ export class PetsService {
     return this.petsRepository.save(pet);
   }
 
-  async deleteMyPet(
-    user: AuthenticatedUser,
-    petId: string,
-  ): Promise<void> {
+  async deleteMyPet(user: AuthenticatedUser, petId: string): Promise<void> {
     const pet = await this.petsRepository.findOne({
       where: {
         id: petId,

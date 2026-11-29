@@ -62,8 +62,13 @@ export function normalizeClientIp(ip: string | null | undefined): string {
     const [head, tail = ''] = ip.toLowerCase().split('::');
     const left = head ? head.split(':') : [];
     const right = tail ? tail.split(':') : [];
-    const full = ip.includes('::') ? [...left, ...Array(8 - left.length - right.length).fill('0'), ...right] : left;
-    return `${full.slice(0, 4).map((h) => h.padStart(4, '0')).join(':')}::/64`;
+    const full = ip.includes('::')
+      ? [...left, ...Array(8 - left.length - right.length).fill('0'), ...right]
+      : left;
+    return `${full
+      .slice(0, 4)
+      .map((h) => h.padStart(4, '0'))
+      .join(':')}::/64`;
   }
   return 'unknown';
 }
@@ -111,7 +116,9 @@ export class AuthRateLimitService implements OnModuleInit, OnModuleDestroy {
     this.apiConfig = loadApiRateLimitConfig(configService);
 
     if (this.config.mode === 'disabled') {
-      this.logger.warn('AUTH_RATE_LIMIT=disabled: authentication endpoints are NOT rate limited (development/test only)');
+      this.logger.warn(
+        'AUTH_RATE_LIMIT=disabled: authentication endpoints are NOT rate limited (development/test only)',
+      );
     } else {
       const summary = Object.values(this.config.policies)
         .flat()
@@ -120,16 +127,23 @@ export class AuthRateLimitService implements OnModuleInit, OnModuleDestroy {
       this.logger.log(`Auth rate limiting ON (${summary})`);
     }
     if (this.apiConfig.mode === 'disabled') {
-      this.logger.warn('API_RATE_LIMIT=disabled: API-wide rate limits are OFF (development/test only)');
+      this.logger.warn(
+        'API_RATE_LIMIT=disabled: API-wide rate limits are OFF (development/test only)',
+      );
     } else {
-      const summary = Object.values(this.apiConfig.policies).map((p) => `${p.name}=${p.limit}/${p.windowSeconds}s`).join(', ');
+      const summary = Object.values(this.apiConfig.policies)
+        .map((p) => `${p.name}=${p.limit}/${p.windowSeconds}s`)
+        .join(', ');
       this.logger.log(`API rate limiting ON (${summary})`);
     }
   }
 
   onModuleInit(): void {
     if (this.config.mode === 'enabled' || this.apiConfig.mode === 'enabled') {
-      this.cleanupTimer = setInterval(() => void this.purgeExpired(), CLEANUP_INTERVAL_MS);
+      this.cleanupTimer = setInterval(
+        () => void this.purgeExpired(),
+        CLEANUP_INTERVAL_MS,
+      );
       this.cleanupTimer.unref();
     }
   }
@@ -139,34 +153,69 @@ export class AuthRateLimitService implements OnModuleInit, OnModuleDestroy {
   }
 
   /** Counts this request against every policy of the route. Throws 429 / 503. */
-  async consume(route: RateLimitedRoute, client: RateLimitClient): Promise<RateLimitDecision> {
+  async consume(
+    route: RateLimitedRoute,
+    client: RateLimitClient,
+  ): Promise<RateLimitDecision> {
     if (this.config.mode === 'disabled') {
       return { allowed: true, retryAfterSeconds: 0, hits: {} };
     }
-    return this.consumePolicies(route, this.config.policies[route], client, this.config.hashSecret);
+    return this.consumePolicies(
+      route,
+      this.config.policies[route],
+      client,
+      this.config.hashSecret,
+    );
   }
 
   /** P3-BE11: counts this request against API-wide scopes (one atomic statement). Throws 429 / 503. */
-  async consumeApi(scopes: ApiRateLimitScope[], client: RateLimitClient): Promise<RateLimitDecision> {
+  async consumeApi(
+    scopes: ApiRateLimitScope[],
+    client: RateLimitClient,
+  ): Promise<RateLimitDecision> {
     if (this.apiConfig.mode === 'disabled' || scopes.length === 0) {
       return { allowed: true, retryAfterSeconds: 0, hits: {} };
     }
     const { policies, hashSecret } = this.apiConfig;
-    return this.consumePolicies(scopes.join('+'), scopes.map((scope) => policies[scope]), client, hashSecret);
+    return this.consumePolicies(
+      scopes.join('+'),
+      scopes.map((scope) => policies[scope]),
+      client,
+      hashSecret,
+    );
   }
 
-  private async consumePolicies(label: string, policies: readonly RateLimitPolicy[], client: RateLimitClient, hashSecret: string): Promise<RateLimitDecision> {
-    const email = typeof client.email === 'string' ? client.email.trim().toLowerCase() : '';
-    const userId = typeof client.userId === 'string' && /^\d{1,20}$/.test(client.userId) ? client.userId : '';
+  private async consumePolicies(
+    label: string,
+    policies: readonly RateLimitPolicy[],
+    client: RateLimitClient,
+    hashSecret: string,
+  ): Promise<RateLimitDecision> {
+    const email =
+      typeof client.email === 'string' ? client.email.trim().toLowerCase() : '';
+    const userId =
+      typeof client.userId === 'string' && /^\d{1,20}$/.test(client.userId)
+        ? client.userId
+        : '';
     const rows: { policy: RateLimitPolicy; bucket: string }[] = [];
 
     for (const policy of policies) {
-      const value = policy.key === 'ip' ? normalizeClientIp(client.ip) : policy.key === 'email' ? email : userId;
+      const value =
+        policy.key === 'ip'
+          ? normalizeClientIp(client.ip)
+          : policy.key === 'email'
+            ? email
+            : userId;
       // A malformed body has no e-mail key; validation rejects it right after.
       if (policy.key === 'email' && (!value || value.length > 320)) continue;
       // Per-user policies apply only to requests authenticated by JwtAuthGuard.
       if (policy.key === 'user' && !value) continue;
-      rows.push({ policy, bucket: createHmac('sha256', hashSecret).update(`${policy.name}\0${value}`).digest('hex') });
+      rows.push({
+        policy,
+        bucket: createHmac('sha256', hashSecret)
+          .update(`${policy.name}\0${value}`)
+          .digest('hex'),
+      });
     }
 
     if (rows.length === 0) {
@@ -190,7 +239,10 @@ export class AuthRateLimitService implements OnModuleInit, OnModuleDestroy {
         params,
       );
     } catch (error) {
-      const reason = error instanceof Error ? `${error.name}: ${error.message}` : 'unknown error';
+      const reason =
+        error instanceof Error
+          ? `${error.name}: ${error.message}`
+          : 'unknown error';
       this.logger.error(`Rate-limit store unavailable (${label}): ${reason}`);
       throw new RateLimitUnavailableException();
     }
@@ -204,17 +256,25 @@ export class AuthRateLimitService implements OnModuleInit, OnModuleDestroy {
       hits[row.policy] = Number(row.hits);
       if (Number(row.hits) > policy.limit) {
         allowed = false;
-        retryAfterSeconds = Math.max(retryAfterSeconds, Math.max(1, Number(row.retry_after)));
+        retryAfterSeconds = Math.max(
+          retryAfterSeconds,
+          Math.max(1, Number(row.retry_after)),
+        );
       }
     }
 
     if (!allowed) {
       const exceeded = Object.entries(hits)
-        .filter(([name, n]) => n > rows.find((r) => r.policy.name === name)!.policy.limit)
+        .filter(
+          ([name, n]) =>
+            n > rows.find((r) => r.policy.name === name)!.policy.limit,
+        )
         .map(([name]) => name)
         .join(',');
       // Policy names only: no IP, e-mail or bucket value.
-      this.logger.warn(`Rate limit exceeded (${label}: ${exceeded}); retry after ${retryAfterSeconds}s`);
+      this.logger.warn(
+        `Rate limit exceeded (${label}: ${exceeded}); retry after ${retryAfterSeconds}s`,
+      );
       throw new RateLimitedException(retryAfterSeconds);
     }
 
@@ -229,7 +289,9 @@ export class AuthRateLimitService implements OnModuleInit, OnModuleDestroy {
       )) as [unknown, number];
       return affected ?? 0;
     } catch (error) {
-      this.logger.warn(`Rate-limit cleanup failed: ${error instanceof Error ? error.message : 'unknown error'}`);
+      this.logger.warn(
+        `Rate-limit cleanup failed: ${error instanceof Error ? error.message : 'unknown error'}`,
+      );
       return 0;
     }
   }

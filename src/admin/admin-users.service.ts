@@ -14,10 +14,7 @@ import {
 import { User } from '../users/entities/user.entity';
 import { type AdminActivityAction } from './admin-activity-log.constants';
 import { AdminActivityLogService } from './admin-activity-log.service';
-import {
-  AdminUserQueryDto,
-  AdminUserStatus,
-} from './dto/admin-user-query.dto';
+import { AdminUserQueryDto, AdminUserStatus } from './dto/admin-user-query.dto';
 
 type AdminUserResponse = {
   id: string;
@@ -75,7 +72,9 @@ export class AdminUsersService {
 
   suspendUser(adminUserId: string, userId: string) {
     if (adminUserId === userId) {
-      throw new ConflictException('Administrators cannot suspend their own account');
+      throw new ConflictException(
+        'Administrators cannot suspend their own account',
+      );
     }
 
     return this.transitionUser(

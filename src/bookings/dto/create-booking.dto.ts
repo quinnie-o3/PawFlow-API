@@ -1,13 +1,6 @@
 import { Transform } from 'class-transformer';
-import {
-  IsOptional,
-  IsString,
-  ValidateBy,
-} from 'class-validator';
-import {
-  ApiProperty,
-  ApiPropertyOptional,
-} from '@nestjs/swagger';
+import { IsOptional, IsString, ValidateBy } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 import { isPostgresBigIntId } from '../../common/pipes/parse-bigint-id.pipe';
 import { toBigIntIdStringIfSafeInteger } from '../../common/utils/strict-input.util';
@@ -21,10 +14,8 @@ export class CreateBookingDto {
   @ValidateBy({
     name: 'isPostgresBigIntId',
     validator: {
-      validate: (value: unknown) =>
-        isPostgresBigIntId(value),
-      defaultMessage: () =>
-        'petId must be a valid positive integer ID',
+      validate: (value: unknown) => isPostgresBigIntId(value),
+      defaultMessage: () => 'petId must be a valid positive integer ID',
     },
   })
   petId!: string;
@@ -37,10 +28,8 @@ export class CreateBookingDto {
   @ValidateBy({
     name: 'isPostgresBigIntId',
     validator: {
-      validate: (value: unknown) =>
-        isPostgresBigIntId(value),
-      defaultMessage: () =>
-        'slotId must be a valid positive integer ID',
+      validate: (value: unknown) => isPostgresBigIntId(value),
+      defaultMessage: () => 'slotId must be a valid positive integer ID',
     },
   })
   slotId!: string;

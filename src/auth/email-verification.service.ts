@@ -27,7 +27,8 @@ import {
 import { AuthUserToken } from './entities/auth-user-token.entity';
 import type { AuthenticatedUser } from './interfaces/authenticated-user.interface';
 
-export const INVALID_VERIFICATION_TOKEN = 'Invalid or expired verification token';
+export const INVALID_VERIFICATION_TOKEN =
+  'Invalid or expired verification token';
 export const EMAIL_VERIFICATION_PATH = '/verify-email';
 
 /**
@@ -65,7 +66,10 @@ export class EmailVerificationService implements BeforeApplicationShutdown {
    * Authenticated resend. 409 when already verified, 429 within the
    * cooldown. The previous link stops working.
    */
-  async resend(actor: AuthenticatedUser, now: Date = new Date()): Promise<{ expiresAt: Date }> {
+  async resend(
+    actor: AuthenticatedUser,
+    now: Date = new Date(),
+  ): Promise<{ expiresAt: Date }> {
     const outcome = await this.issue(actor.id, { enforceCooldown: true, now });
 
     switch (outcome.kind) {
@@ -80,7 +84,8 @@ export class EmailVerificationService implements BeforeApplicationShutdown {
           {
             statusCode: HttpStatus.TOO_MANY_REQUESTS,
             error: 'Too Many Requests',
-            message: 'A verification e-mail was sent recently; please wait before requesting another one',
+            message:
+              'A verification e-mail was sent recently; please wait before requesting another one',
             retryAfterSeconds: outcome.retryAfterSeconds,
           },
           HttpStatus.TOO_MANY_REQUESTS,
@@ -98,7 +103,10 @@ export class EmailVerificationService implements BeforeApplicationShutdown {
     now: Date = new Date(),
   ): Promise<{ emailVerified: true; emailVerifiedAt: Date }> {
     const found = await this.dataSource.getRepository(AuthUserToken).findOne({
-      where: { tokenHash: hashUserToken(rawToken), purpose: 'EMAIL_VERIFICATION' },
+      where: {
+        tokenHash: hashUserToken(rawToken),
+        purpose: 'EMAIL_VERIFICATION',
+      },
     });
 
     if (!found || userTokenState(found, now) !== 'USABLE') {
@@ -114,7 +122,12 @@ export class EmailVerificationService implements BeforeApplicationShutdown {
       });
       const token = await tokensRepository.findOne({ where: { id: found.id } });
 
-      if (!user || !token || user.status !== 'ACTIVE' || userTokenState(token, now) !== 'USABLE') {
+      if (
+        !user ||
+        !token ||
+        user.status !== 'ACTIVE' ||
+        userTokenState(token, now) !== 'USABLE'
+      ) {
         return null;
       }
 
@@ -130,7 +143,9 @@ export class EmailVerificationService implements BeforeApplicationShutdown {
       );
 
       if (update.affected !== 1) {
-        throw new Error('Verification token changed while the user row was locked');
+        throw new Error(
+          'Verification token changed while the user row was locked',
+        );
       }
 
       await revokeUserTokens(manager, user.id, 'EMAIL_VERIFICATION', now);
@@ -165,7 +180,10 @@ export class EmailVerificationService implements BeforeApplicationShutdown {
     | { kind: 'cooldown'; retryAfterSeconds: number }
   > {
     const now = options.now ?? new Date();
-    const ttlSeconds = userTokenTtlSeconds(this.configService, 'EMAIL_VERIFICATION');
+    const ttlSeconds = userTokenTtlSeconds(
+      this.configService,
+      'EMAIL_VERIFICATION',
+    );
     const outcome = await this.dataSource.transaction(async (manager) => {
       const user = await manager.getRepository(User).findOne({
         where: { id: userId },
@@ -180,11 +198,18 @@ export class EmailVerificationService implements BeforeApplicationShutdown {
         return { kind: 'verified' as const };
       }
 
-      const result = await issueUserToken(manager, user.id, 'EMAIL_VERIFICATION', {
-        ttlSeconds,
-        cooldownSeconds: options.enforceCooldown ? userTokenCooldownSeconds(this.configService) : 0,
-        now,
-      });
+      const result = await issueUserToken(
+        manager,
+        user.id,
+        'EMAIL_VERIFICATION',
+        {
+          ttlSeconds,
+          cooldownSeconds: options.enforceCooldown
+            ? userTokenCooldownSeconds(this.configService)
+            : 0,
+          now,
+        },
+      );
 
       return result.kind === 'issued' ? { ...result, user } : result;
     });
@@ -201,7 +226,10 @@ export class EmailVerificationService implements BeforeApplicationShutdown {
       emailVerificationEmail({
         to: outcome.user.email,
         fullName: outcome.user.fullName,
-        link: this.mailService.frontendLink(EMAIL_VERIFICATION_PATH, outcome.token),
+        link: this.mailService.frontendLink(
+          EMAIL_VERIFICATION_PATH,
+          outcome.token,
+        ),
         expiresInMinutes: Math.round(ttlSeconds / 60),
       }),
       async () => {

@@ -70,7 +70,7 @@ export class DashboardDssService {
       .select('slot.slotDate', 'date')
       .addSelect('COUNT(booking.id)', 'totalAcceptedBookings')
       .addSelect(
-        "COUNT(booking.id) FILTER (WHERE slot.startTime >= :peakStart AND slot.startTime < :peakEnd)",
+        'COUNT(booking.id) FILTER (WHERE slot.startTime >= :peakStart AND slot.startTime < :peakEnd)',
         'peakAcceptedBookings',
       )
       .where('booking.providerId = :providerId', { providerId })
@@ -88,12 +88,8 @@ export class DashboardDssService {
       }>();
 
     return rows.flatMap((row) => {
-      const totalAcceptedBookings = toSafeNumber(
-        row.totalAcceptedBookings,
-      );
-      const peakAcceptedBookings = toSafeNumber(
-        row.peakAcceptedBookings,
-      );
+      const totalAcceptedBookings = toSafeNumber(row.totalAcceptedBookings);
+      const peakAcceptedBookings = toSafeNumber(row.peakAcceptedBookings);
       const share = peakAcceptedBookings / totalAcceptedBookings;
 
       if (totalAcceptedBookings === 0 || share <= PEAK_HOUR_SHARE_THRESHOLD) {
@@ -133,7 +129,7 @@ export class DashboardDssService {
       .addSelect('service.name', 'serviceName')
       .addSelect('COUNT(booking.id)', 'resolvedBookings')
       .addSelect(
-        "COUNT(booking.id) FILTER (WHERE booking.status = :cancelledStatus)",
+        'COUNT(booking.id) FILTER (WHERE booking.status = :cancelledStatus)',
         'cancelledBookings',
       )
       .where('booking.providerId = :providerId', { providerId })
@@ -249,9 +245,7 @@ export class DashboardDssService {
             otherServices.reduce(
               (sum, candidate) =>
                 sum +
-                (countByMonthAndService.get(
-                  `${month}:${candidate.id}`,
-                ) ?? 0),
+                (countByMonthAndService.get(`${month}:${candidate.id}`) ?? 0),
               0,
             ) / otherServices.length;
 

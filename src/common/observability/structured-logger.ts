@@ -36,7 +36,9 @@ export interface LoggingConfig {
  * LOG_LEVEL: debug | info | warn | error | fatal; default `info` in
  * production, `debug` otherwise. Invalid values stop the startup.
  */
-export function loadLoggingConfig(env: Readonly<Record<string, string | undefined>>): LoggingConfig {
+export function loadLoggingConfig(
+  env: Readonly<Record<string, string | undefined>>,
+): LoggingConfig {
   // P3-BE11: staging is a deployed environment too.
   const nodeEnvName = env.NODE_ENV?.trim().toLowerCase() ?? '';
   const production = nodeEnvName === 'production' || nodeEnvName === 'staging';
@@ -46,10 +48,14 @@ export function loadLoggingConfig(env: Readonly<Record<string, string | undefine
     throw new Error('LOG_FORMAT must be "json" or "text"');
   }
   if (format === 'text' && production) {
-    throw new Error(`LOG_FORMAT=text is not allowed when NODE_ENV=${nodeEnvName}`);
+    throw new Error(
+      `LOG_FORMAT=text is not allowed when NODE_ENV=${nodeEnvName}`,
+    );
   }
 
-  const level = (env.LOG_LEVEL ?? (production ? 'info' : 'debug')).trim().toLowerCase();
+  const level = (env.LOG_LEVEL ?? (production ? 'info' : 'debug'))
+    .trim()
+    .toLowerCase();
   if (!Object.prototype.hasOwnProperty.call(LEVEL_RANK, level)) {
     throw new Error('LOG_LEVEL must be one of debug, info, warn, error, fatal');
   }
@@ -105,17 +111,29 @@ export class StructuredLogger implements LoggerService {
     this.emit('fatal', message, optionalParams);
   }
 
-  private emit(level: LogLevel, message: unknown, optionalParams: unknown[]): void {
+  private emit(
+    level: LogLevel,
+    message: unknown,
+    optionalParams: unknown[],
+  ): void {
     try {
       if (LEVEL_RANK[level] < LEVEL_RANK[this.config.minLevel]) return;
       const record = this.buildRecord(level, message, optionalParams);
-      this.write(this.config.format === 'json' ? JSON.stringify(record) : renderText(record));
+      this.write(
+        this.config.format === 'json'
+          ? JSON.stringify(record)
+          : renderText(record),
+      );
     } catch {
       // Best effort: never propagate a logging failure.
     }
   }
 
-  private buildRecord(level: LogLevel, message: unknown, optionalParams: unknown[]): Record<string, unknown> {
+  private buildRecord(
+    level: LogLevel,
+    message: unknown,
+    optionalParams: unknown[],
+  ): Record<string, unknown> {
     const pending = currentPendingEvent();
     const request = currentRequestContext();
     const job = currentJobContext();
@@ -139,7 +157,11 @@ export class StructuredLogger implements LoggerService {
 
     if (pending) Object.assign(record, sanitizeEventFields(pending.fields));
 
-    if (typeof message === 'string' || typeof message === 'number' || typeof message === 'boolean') {
+    if (
+      typeof message === 'string' ||
+      typeof message === 'number' ||
+      typeof message === 'boolean'
+    ) {
       const text = sanitizeLogText(String(message));
       if (text) record.message = text;
     } else if (message instanceof Error) {
@@ -150,7 +172,9 @@ export class StructuredLogger implements LoggerService {
       // not come here: ObservabilityExceptionFilter logs class + SQLSTATE only.
       const text = sanitizeLogText(message.message);
       if (text) record.message = text;
-      record.errorName = ERROR_NAME_PATTERN.test(message.name) ? message.name : 'Error';
+      record.errorName = ERROR_NAME_PATTERN.test(message.name)
+        ? message.name
+        : 'Error';
     } else if (message !== undefined && message !== null) {
       record.message = '[non-text message omitted]';
     }

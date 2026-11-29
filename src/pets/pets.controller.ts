@@ -80,9 +80,7 @@ export class PetsController {
   @ApiForbiddenResponse({
     description: 'Only customers can manage pet profiles.',
   })
-  getMyPets(
-    @CurrentUser() user: AuthenticatedUser,
-  ) {
+  getMyPets(@CurrentUser() user: AuthenticatedUser) {
     return this.petsService.getMyPets(user);
   }
 
@@ -112,10 +110,7 @@ export class PetsController {
     @CurrentUser() user: AuthenticatedUser,
     @Param('id', ParseBigIntIdPipe) petId: string,
   ) {
-    return this.petsService.getMyPetById(
-      user,
-      petId,
-    );
+    return this.petsService.getMyPetById(user, petId);
   }
 
   @Patch(':id')
@@ -145,19 +140,14 @@ export class PetsController {
     @Param('id', ParseBigIntIdPipe) petId: string,
     @Body() updatePetDto: UpdatePetDto,
   ) {
-    return this.petsService.updateMyPet(
-      user,
-      petId,
-      updatePetDto,
-    );
+    return this.petsService.updateMyPet(user, petId, updatePetDto);
   }
 
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({
     summary: 'Deactivate one of my pets',
-    description:
-      'Soft-deletes the pet by changing its status to INACTIVE.',
+    description: 'Soft-deletes the pet by changing its status to INACTIVE.',
   })
   @ApiNoContentResponse({
     description: 'Pet profile deactivated successfully.',
@@ -179,9 +169,6 @@ export class PetsController {
     @CurrentUser() user: AuthenticatedUser,
     @Param('id', ParseBigIntIdPipe) petId: string,
   ): Promise<void> {
-    await this.petsService.deleteMyPet(
-      user,
-      petId,
-    );
+    await this.petsService.deleteMyPet(user, petId);
   }
 }

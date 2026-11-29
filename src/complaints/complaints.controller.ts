@@ -1,10 +1,4 @@
-import {
-  Body,
-  Controller,
-  Get,
-  Param,
-  Post,
-} from '@nestjs/common';
+import { Body, Controller, Get, Param, Post } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiBearerAuth,
@@ -49,8 +43,7 @@ export class ComplaintsController {
       'Only customers can create complaints. A booking owned by another customer returns 404.',
   })
   @ApiNotFoundResponse({
-    description:
-      'Booking was not found or belongs to another customer.',
+    description: 'Booking was not found or belongs to another customer.',
   })
   @ApiConflictResponse({
     description:
@@ -83,7 +76,8 @@ export class ComplaintsController {
   @ApiBadRequestResponse({ description: 'Complaint ID is invalid.' })
   @ApiUnauthorizedResponse({ description: 'Authentication is required.' })
   @ApiForbiddenResponse({
-    description: 'Only customers can access complaints. A complaint owned by another customer returns 404.',
+    description:
+      'Only customers can access complaints. A complaint owned by another customer returns 404.',
   })
   @ApiNotFoundResponse({ description: 'Complaint was not found.' })
   getMyComplaintById(

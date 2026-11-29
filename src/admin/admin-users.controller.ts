@@ -1,10 +1,4 @@
-import {
-  Controller,
-  Get,
-  Param,
-  Patch,
-  Query,
-} from '@nestjs/common';
+import { Controller, Get, Param, Patch, Query } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiBearerAuth,
@@ -34,12 +28,15 @@ export class AdminUsersController {
   @Get()
   @ApiOperation({
     summary: 'List user accounts for administration',
-    description: 'Role and status are read-only filters; this endpoint cannot edit roles.',
+    description:
+      'Role and status are read-only filters; this endpoint cannot edit roles.',
   })
   @ApiOkResponse({ description: 'Users returned successfully.' })
   @ApiBadRequestResponse({ description: 'Role or status filter is invalid.' })
   @ApiUnauthorizedResponse({ description: 'Authentication is required.' })
-  @ApiForbiddenResponse({ description: 'Only administrators can access users.' })
+  @ApiForbiddenResponse({
+    description: 'Only administrators can access users.',
+  })
   getUsers(@Query() query: AdminUserQueryDto) {
     return this.adminUsersService.getUsers(query);
   }
@@ -49,7 +46,9 @@ export class AdminUsersController {
   @ApiOkResponse({ description: 'User returned successfully.' })
   @ApiBadRequestResponse({ description: 'User ID is invalid.' })
   @ApiUnauthorizedResponse({ description: 'Authentication is required.' })
-  @ApiForbiddenResponse({ description: 'Only administrators can access users.' })
+  @ApiForbiddenResponse({
+    description: 'Only administrators can access users.',
+  })
   @ApiNotFoundResponse({ description: 'User was not found.' })
   getUserById(@Param('id', ParseBigIntIdPipe) userId: string) {
     return this.adminUsersService.getUserById(userId);
@@ -58,14 +57,20 @@ export class AdminUsersController {
   @Patch(':id/suspend')
   @ApiOperation({
     summary: 'Suspend an active user account',
-    description: 'Only ACTIVE non-administrator accounts can be suspended. Administrators cannot suspend themselves or other administrators.',
+    description:
+      'Only ACTIVE non-administrator accounts can be suspended. Administrators cannot suspend themselves or other administrators.',
   })
   @ApiOkResponse({ description: 'User suspended successfully.' })
   @ApiBadRequestResponse({ description: 'User ID is invalid.' })
   @ApiUnauthorizedResponse({ description: 'Authentication is required.' })
-  @ApiForbiddenResponse({ description: 'Only administrators can suspend users.' })
+  @ApiForbiddenResponse({
+    description: 'Only administrators can suspend users.',
+  })
   @ApiNotFoundResponse({ description: 'User was not found.' })
-  @ApiConflictResponse({ description: 'Only ACTIVE users can be suspended; self-suspension and suspending another ADMIN are not allowed.' })
+  @ApiConflictResponse({
+    description:
+      'Only ACTIVE users can be suspended; self-suspension and suspending another ADMIN are not allowed.',
+  })
   suspendUser(
     @CurrentUser() admin: AuthenticatedUser,
     @Param('id', ParseBigIntIdPipe) userId: string,
@@ -76,14 +81,19 @@ export class AdminUsersController {
   @Patch(':id/reactivate')
   @ApiOperation({
     summary: 'Reactivate a suspended user account',
-    description: 'Only SUSPENDED accounts can be reactivated; INACTIVE accounts are not changed.',
+    description:
+      'Only SUSPENDED accounts can be reactivated; INACTIVE accounts are not changed.',
   })
   @ApiOkResponse({ description: 'User reactivated successfully.' })
   @ApiBadRequestResponse({ description: 'User ID is invalid.' })
   @ApiUnauthorizedResponse({ description: 'Authentication is required.' })
-  @ApiForbiddenResponse({ description: 'Only administrators can reactivate users.' })
+  @ApiForbiddenResponse({
+    description: 'Only administrators can reactivate users.',
+  })
   @ApiNotFoundResponse({ description: 'User was not found.' })
-  @ApiConflictResponse({ description: 'Only SUSPENDED users can be reactivated.' })
+  @ApiConflictResponse({
+    description: 'Only SUSPENDED users can be reactivated.',
+  })
   reactivateUser(
     @CurrentUser() admin: AuthenticatedUser,
     @Param('id', ParseBigIntIdPipe) userId: string,

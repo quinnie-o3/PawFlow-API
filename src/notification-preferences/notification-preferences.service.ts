@@ -37,11 +37,21 @@ interface Row {
   updated_at: Date;
 }
 
-const OFF: NotificationPreferenceState = { pushEnabled: false, pushEnabledAt: null, updatedAt: null };
+const OFF: NotificationPreferenceState = {
+  pushEnabled: false,
+  pushEnabledAt: null,
+  updatedAt: null,
+};
 
 function rowsOf<T>(result: unknown): T[] {
   // TypeORM returns [rows, rowCount] for UPDATE and rows for INSERT/SELECT.
-  if (Array.isArray(result) && result.length === 2 && Array.isArray(result[0]) && typeof result[1] === 'number') return result[0] as T[];
+  if (
+    Array.isArray(result) &&
+    result.length === 2 &&
+    Array.isArray(result[0]) &&
+    typeof result[1] === 'number'
+  )
+    return result[0] as T[];
   return (Array.isArray(result) ? result : []) as T[];
 }
 
@@ -86,11 +96,20 @@ export class NotificationPreferencesService {
       `SELECT push_enabled, push_enabled_at, updated_at FROM notification_preferences WHERE user_id = $1`,
       [userId],
     )) as Row[];
-    return row ? { pushEnabled: row.push_enabled, pushEnabledAt: row.push_enabled_at, updatedAt: row.updated_at } : { ...OFF };
+    return row
+      ? {
+          pushEnabled: row.push_enabled,
+          pushEnabledAt: row.push_enabled_at,
+          updatedAt: row.updated_at,
+        }
+      : { ...OFF };
   }
 
   /** Idempotent, atomic; returns the state after the request (latest committed). */
-  async updateForUser(userId: string, pushEnabled: boolean): Promise<NotificationPreferenceState> {
+  async updateForUser(
+    userId: string,
+    pushEnabled: boolean,
+  ): Promise<NotificationPreferenceState> {
     let changed: boolean;
     if (pushEnabled) {
       const result = await this.dataSource.query(
@@ -113,7 +132,10 @@ export class NotificationPreferencesService {
       );
       changed = rowsOf(result).length === 1;
     }
-    if (changed) this.logger.log(`Push preference of user ${userId} -> ${pushEnabled ? 'ON' : 'OFF'}`);
+    if (changed)
+      this.logger.log(
+        `Push preference of user ${userId} -> ${pushEnabled ? 'ON' : 'OFF'}`,
+      );
     return this.getForUser(userId);
   }
 
@@ -138,7 +160,10 @@ export class NotificationPreferencesService {
    * Throws on any database error: callers must treat that as "consent
    * unknown" and never as permission (fail closed).
    */
-  async getPushConsentForNotification(userId: string, notificationId: string): Promise<NotificationPushConsent | null> {
+  async getPushConsentForNotification(
+    userId: string,
+    notificationId: string,
+  ): Promise<NotificationPushConsent | null> {
     const [row] = (await this.dataSource.query(
       `SELECT COALESCE(p.push_enabled, false) AS opted_in,
               COALESCE(p.push_enabled AND n.created_at >= p.push_enabled_at, false) AS in_epoch

@@ -12,7 +12,10 @@ import {
 import { ApiPropertyOptional } from '@nestjs/swagger';
 
 import { isPostgresBigIntId } from '../../common/pipes/parse-bigint-id.pipe';
-import { toBigIntIdStringIfSafeInteger, toNumberIfNumericString } from '../../common/utils/strict-input.util';
+import {
+  toBigIntIdStringIfSafeInteger,
+  toNumberIfNumericString,
+} from '../../common/utils/strict-input.util';
 import { IsCalendarDate } from '../../common/utils/calendar-date.util';
 
 export class UpdateAvailabilitySlotDto {
@@ -25,10 +28,8 @@ export class UpdateAvailabilitySlotDto {
   @ValidateBy({
     name: 'isPostgresBigIntId',
     validator: {
-      validate: (value: unknown) =>
-        isPostgresBigIntId(value),
-      defaultMessage: () =>
-        'serviceId must be a valid positive integer ID',
+      validate: (value: unknown) => isPostgresBigIntId(value),
+      defaultMessage: () => 'serviceId must be a valid positive integer ID',
     },
   })
   serviceId?: string;
@@ -47,8 +48,7 @@ export class UpdateAvailabilitySlotDto {
   })
   @ValidateIf((_, value) => value !== undefined)
   @Matches(/^([01]\d|2[0-3]):[0-5]\d$/, {
-    message:
-      'startTime must be a valid time in HH:mm format',
+    message: 'startTime must be a valid time in HH:mm format',
   })
   startTime?: string;
 
@@ -57,8 +57,7 @@ export class UpdateAvailabilitySlotDto {
   })
   @ValidateIf((_, value) => value !== undefined)
   @Matches(/^([01]\d|2[0-3]):[0-5]\d$/, {
-    message:
-      'endTime must be a valid time in HH:mm format',
+    message: 'endTime must be a valid time in HH:mm format',
   })
   endTime?: string;
 

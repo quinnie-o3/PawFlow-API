@@ -52,18 +52,9 @@ import { PetType } from './pet-type.entity';
 import { User } from '../../users/entities/user.entity';
 
 @Entity({ name: 'pets' })
-@Check(
-  'chk_pets_weight',
-  `"weight" IS NULL OR "weight" > 0`,
-)
-@Check(
-  'chk_pets_status',
-  `"status" IN ('ACTIVE', 'INACTIVE')`,
-)
-@Unique(
-  'uq_pets_id_owner',
-  ['id', 'ownerId'],
-)
+@Check('chk_pets_weight', `"weight" IS NULL OR "weight" > 0`)
+@Check('chk_pets_status', `"status" IN ('ACTIVE', 'INACTIVE')`)
+@Unique('uq_pets_id_owner', ['id', 'ownerId'])
 export class Pet {
   @PrimaryGeneratedColumn({
     type: 'bigint',

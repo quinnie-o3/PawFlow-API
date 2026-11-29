@@ -1,7 +1,4 @@
-import {
-  BadRequestException,
-  Injectable,
-} from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 
 import { OwnershipService } from '../auth/authorization/ownership.service';
@@ -31,10 +28,7 @@ export class DashboardService {
     private readonly ownershipService: OwnershipService,
   ) {}
 
-  async getProviderDashboard(
-    ownerUserId: string,
-    query: DashboardQueryDto,
-  ) {
+  async getProviderDashboard(ownerUserId: string, query: DashboardQueryDto) {
     this.validateReportingPeriod(query);
 
     const provider = await this.ownershipService.getOwnedProvider(ownerUserId);
@@ -47,11 +41,7 @@ export class DashboardService {
       averageRating,
       alerts,
     ] = await Promise.all([
-      this.getBookingVolumeByStatus(
-        provider.id,
-        query.from,
-        query.to,
-      ),
+      this.getBookingVolumeByStatus(provider.id, query.from, query.to),
       this.getPopularServices(provider.id, query.from, query.to),
       this.getReturningCustomers(provider.id, query.from, query.to),
       this.getRecordedRevenue(provider.id, query.from, query.to),
@@ -89,14 +79,12 @@ export class DashboardService {
     };
   }
 
-
   private async getBookingVolumeByStatus(
     providerId: string,
     from: string,
     to: string,
   ): Promise<BookingVolumeByStatus> {
-    const bookingsRepository =
-      this.dataSource.getRepository(Booking);
+    const bookingsRepository = this.dataSource.getRepository(Booking);
 
     const rows = await bookingsRepository
       .createQueryBuilder('booking')
@@ -106,13 +94,10 @@ export class DashboardService {
       .where('booking.providerId = :providerId', {
         providerId,
       })
-      .andWhere(
-        'slot.slotDate BETWEEN :from AND :to',
-        {
-          from,
-          to,
-        },
-      )
+      .andWhere('slot.slotDate BETWEEN :from AND :to', {
+        from,
+        to,
+      })
       .groupBy('booking.status')
       .getRawMany<{
         status: BookingStatus;
@@ -241,11 +226,7 @@ export class DashboardService {
     return { amount: this.formatAmount(row?.amount) };
   }
 
-  private async getAverageRating(
-    providerId: string,
-    from: string,
-    to: string,
-  ) {
+  private async getAverageRating(providerId: string, from: string, to: string) {
     const reviewsRepository = this.dataSource.getRepository(Review);
     const period = this.getHalfOpenPeriod(from, to);
 
@@ -273,9 +254,7 @@ export class DashboardService {
     };
   }
 
-  private validateReportingPeriod(
-    query: DashboardQueryDto,
-  ): void {
+  private validateReportingPeriod(query: DashboardQueryDto): void {
     if (query.from > query.to) {
       throw new BadRequestException(
         'The reporting period start date must not be after the end date',

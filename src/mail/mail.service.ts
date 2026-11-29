@@ -66,7 +66,8 @@ export class MailService implements BeforeApplicationShutdown {
    * or transport disabled), e.g. to revoke the link nobody received.
    */
   dispatch(message: MailMessage, onUndelivered?: () => Promise<void>): void {
-    const from = this.configService.get<string>('MAIL_FROM') ?? DEFAULT_MAIL_FROM;
+    const from =
+      this.configService.get<string>('MAIL_FROM') ?? DEFAULT_MAIL_FROM;
     const label = `Mail ${message.category} to ${maskEmail(message.to)} via ${this.transport.name}`;
 
     this.tasks.run(label, async () => {
@@ -79,7 +80,10 @@ export class MailService implements BeforeApplicationShutdown {
       try {
         await this.transport.send({ ...message, from });
       } catch (error) {
-        const reason = error instanceof Error ? `${error.name}: ${error.message}` : 'unknown error';
+        const reason =
+          error instanceof Error
+            ? `${error.name}: ${error.message}`
+            : 'unknown error';
         this.logger.error(`${label} failed (${reason})`);
         await onUndelivered?.();
         return;
