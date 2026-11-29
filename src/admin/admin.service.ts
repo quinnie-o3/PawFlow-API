@@ -6,6 +6,10 @@ import {
 import { DataSource, Repository } from 'typeorm';
 
 import { Booking } from '../bookings/entities/booking.entity';
+import {
+  assertCurrentStatus,
+  findLockedById,
+} from '../common/utils/state-transition.util';
 import { Complaint } from '../complaints/entities/complaint.entity';
 import { Provider } from '../providers/entities/provider.entity';
 import { Review } from '../reviews/entities/review.entity';
@@ -317,21 +321,19 @@ export class AdminService {
   ) {
     return this.dataSource.transaction(async (manager) => {
       const providersRepository = manager.getRepository(Provider);
-      const provider = await providersRepository
-        .createQueryBuilder('provider')
-        .setLock('pessimistic_write')
-        .where('provider.id = :providerId', { providerId })
-        .getOne();
+      const provider = await findLockedById(
+        manager,
+        Provider,
+        'provider',
+        providerId,
+        'Provider not found',
+      );
 
-      if (!provider) {
-        throw new NotFoundException('Provider not found');
-      }
-
-      if (provider.approvalStatus !== expectedStatus) {
-        throw new ConflictException(
-          `Provider must be ${expectedStatus} to ${action}`,
-        );
-      }
+      assertCurrentStatus(
+        provider.approvalStatus,
+        expectedStatus,
+        `Provider must be ${expectedStatus} to ${action}`,
+      );
 
       const fromStatus = provider.approvalStatus;
       provider.approvalStatus = nextStatus;
@@ -366,15 +368,13 @@ export class AdminService {
       const bookingsRepository = manager.getRepository(Booking);
       const providersRepository = manager.getRepository(Provider);
 
-      const review = await reviewsRepository
-        .createQueryBuilder('review')
-        .setLock('pessimistic_write')
-        .where('review.id = :reviewId', { reviewId })
-        .getOne();
-
-      if (!review) {
-        throw new NotFoundException('Review not found');
-      }
+      const review = await findLockedById(
+        manager,
+        Review,
+        'review',
+        reviewId,
+        'Review not found',
+      );
 
       const booking = await bookingsRepository.findOne({
         where: { id: review.bookingId },
@@ -384,17 +384,13 @@ export class AdminService {
         throw new NotFoundException('Booking not found for review');
       }
 
-      const provider = await providersRepository
-        .createQueryBuilder('provider')
-        .setLock('pessimistic_write')
-        .where('provider.id = :providerId', {
-          providerId: booking.providerId,
-        })
-        .getOne();
-
-      if (!provider) {
-        throw new NotFoundException('Provider not found for review');
-      }
+      const provider = await findLockedById(
+        manager,
+        Provider,
+        'provider',
+        booking.providerId,
+        'Provider not found for review',
+      );
 
       if (review.isVisible === isVisible) {
         throw new ConflictException(
@@ -452,21 +448,19 @@ export class AdminService {
   ) {
     return this.dataSource.transaction(async (manager) => {
       const complaintsRepository = manager.getRepository(Complaint);
-      const complaint = await complaintsRepository
-        .createQueryBuilder('complaint')
-        .setLock('pessimistic_write')
-        .where('complaint.id = :complaintId', { complaintId })
-        .getOne();
+      const complaint = await findLockedById(
+        manager,
+        Complaint,
+        'complaint',
+        complaintId,
+        'Complaint not found',
+      );
 
-      if (!complaint) {
-        throw new NotFoundException('Complaint not found');
-      }
-
-      if (complaint.status !== expectedStatus) {
-        throw new ConflictException(
-          `Complaint must be ${expectedStatus} for this action`,
-        );
-      }
+      assertCurrentStatus(
+        complaint.status,
+        expectedStatus,
+        `Complaint must be ${expectedStatus} for this action`,
+      );
 
       const fromStatus = complaint.status;
       const adminNoteChanged =

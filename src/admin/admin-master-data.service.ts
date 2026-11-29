@@ -1,20 +1,70 @@
-import {
-  ConflictException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
-import { DataSource } from 'typeorm';
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { DataSource, type EntityTarget } from 'typeorm';
 
 import { toConflictIfUniqueViolation } from '../common/utils/db-errors';
+import {
+  assertCurrentStatus,
+  findLockedById,
+} from '../common/utils/state-transition.util';
 import { PetType } from '../pets/entities/pet-type.entity';
 import { ServiceCategory } from '../services/entities/service-category.entity';
-import { type AdminActivityAction } from './admin-activity-log.constants';
+import {
+  type AdminActivityAction,
+  type AdminActivityTargetType,
+} from './admin-activity-log.constants';
 import { AdminActivityLogService } from './admin-activity-log.service';
 import { CreateAdminPetTypeDto } from './dto/create-admin-pet-type.dto';
 import { CreateAdminServiceCategoryDto } from './dto/create-admin-service-category.dto';
 import { AdminMasterDataQueryDto, MasterDataStatus } from './dto/admin-master-data-query.dto';
 import { UpdateAdminPetTypeDto } from './dto/update-admin-pet-type.dto';
 import { UpdateAdminServiceCategoryDto } from './dto/update-admin-service-category.dto';
+
+function toServiceCategoryResponse(category: ServiceCategory) {
+  return {
+    id: category.id,
+    name: category.name,
+    description: category.description,
+    status: category.status,
+    createdAt: category.createdAt,
+    updatedAt: category.updatedAt,
+  };
+}
+
+function toPetTypeResponse(petType: PetType) {
+  return {
+    id: petType.id,
+    name: petType.name,
+    status: petType.status,
+    createdAt: petType.createdAt,
+    updatedAt: petType.updatedAt,
+  };
+}
+
+type MasterDataKind<Row, Response> = {
+  entity: EntityTarget<Row>;
+  /** Query alias; the row id is bound as `<alias>Id`. */
+  alias: string;
+  /** Subject of the 404 / 409 messages. */
+  label: string;
+  targetType: AdminActivityTargetType;
+  toResponse: (row: Row) => Response;
+};
+
+const SERVICE_CATEGORY = {
+  entity: ServiceCategory,
+  alias: 'category',
+  label: 'Service category',
+  targetType: 'SERVICE_CATEGORY',
+  toResponse: toServiceCategoryResponse,
+} satisfies MasterDataKind<ServiceCategory, unknown>;
+
+const PET_TYPE = {
+  entity: PetType,
+  alias: 'petType',
+  label: 'Pet type',
+  targetType: 'PET_TYPE',
+  toResponse: toPetTypeResponse,
+} satisfies MasterDataKind<PetType, unknown>;
 
 @Injectable()
 export class AdminMasterDataService {
@@ -30,7 +80,7 @@ export class AdminMasterDataService {
       order: { name: 'ASC' },
     });
 
-    return categories.map((category) => this.toServiceCategoryResponse(category));
+    return categories.map((category) => toServiceCategoryResponse(category));
   }
 
   async getServiceCategoryById(categoryId: string) {
@@ -42,7 +92,7 @@ export class AdminMasterDataService {
       throw new NotFoundException('Service category not found');
     }
 
-    return this.toServiceCategoryResponse(category);
+    return toServiceCategoryResponse(category);
   }
 
   async createServiceCategory(
@@ -67,7 +117,7 @@ export class AdminMasterDataService {
           metadata: { initialStatus: 'ACTIVE' },
         });
 
-        return this.toServiceCategoryResponse(savedCategory);
+        return toServiceCategoryResponse(savedCategory);
       });
     } catch (error) {
       throw toConflictIfUniqueViolation(error, 'Service category name already exists');
@@ -82,15 +132,13 @@ export class AdminMasterDataService {
     try {
       return await this.dataSource.transaction(async (manager) => {
         const repository = manager.getRepository(ServiceCategory);
-        const category = await repository
-          .createQueryBuilder('category')
-          .setLock('pessimistic_write')
-          .where('category.id = :categoryId', { categoryId })
-          .getOne();
-
-        if (!category) {
-          throw new NotFoundException('Service category not found');
-        }
+        const category = await findLockedById(
+          manager,
+          ServiceCategory,
+          'category',
+          categoryId,
+          'Service category not found',
+        );
 
         const changedFields: Array<'name' | 'description'> = [];
 
@@ -119,7 +167,7 @@ export class AdminMasterDataService {
           });
         }
 
-        return this.toServiceCategoryResponse(savedCategory);
+        return toServiceCategoryResponse(savedCategory);
       });
     } catch (error) {
       throw toConflictIfUniqueViolation(error, 'Service category name already exists');
@@ -127,7 +175,8 @@ export class AdminMasterDataService {
   }
 
   activateServiceCategory(adminUserId: string, categoryId: string) {
-    return this.transitionServiceCategory(
+    return this.transitionMasterData(
+      SERVICE_CATEGORY,
       adminUserId,
       categoryId,
       'INACTIVE',
@@ -137,7 +186,8 @@ export class AdminMasterDataService {
   }
 
   deactivateServiceCategory(adminUserId: string, categoryId: string) {
-    return this.transitionServiceCategory(
+    return this.transitionMasterData(
+      SERVICE_CATEGORY,
       adminUserId,
       categoryId,
       'ACTIVE',
@@ -153,7 +203,7 @@ export class AdminMasterDataService {
       order: { name: 'ASC' },
     });
 
-    return petTypes.map((petType) => this.toPetTypeResponse(petType));
+    return petTypes.map((petType) => toPetTypeResponse(petType));
   }
 
   async getPetTypeById(petTypeId: string) {
@@ -165,7 +215,7 @@ export class AdminMasterDataService {
       throw new NotFoundException('Pet type not found');
     }
 
-    return this.toPetTypeResponse(petType);
+    return toPetTypeResponse(petType);
   }
 
   async createPetType(adminUserId: string, dto: CreateAdminPetTypeDto) {
@@ -186,7 +236,7 @@ export class AdminMasterDataService {
           metadata: { initialStatus: 'ACTIVE' },
         });
 
-        return this.toPetTypeResponse(savedPetType);
+        return toPetTypeResponse(savedPetType);
       });
     } catch (error) {
       throw toConflictIfUniqueViolation(error, 'Pet type name already exists');
@@ -201,15 +251,13 @@ export class AdminMasterDataService {
     try {
       return await this.dataSource.transaction(async (manager) => {
         const repository = manager.getRepository(PetType);
-        const petType = await repository
-          .createQueryBuilder('petType')
-          .setLock('pessimistic_write')
-          .where('petType.id = :petTypeId', { petTypeId })
-          .getOne();
-
-        if (!petType) {
-          throw new NotFoundException('Pet type not found');
-        }
+        const petType = await findLockedById(
+          manager,
+          PetType,
+          'petType',
+          petTypeId,
+          'Pet type not found',
+        );
 
         const changedFields: Array<'name'> = [];
 
@@ -230,7 +278,7 @@ export class AdminMasterDataService {
           });
         }
 
-        return this.toPetTypeResponse(savedPetType);
+        return toPetTypeResponse(savedPetType);
       });
     } catch (error) {
       throw toConflictIfUniqueViolation(error, 'Pet type name already exists');
@@ -238,7 +286,8 @@ export class AdminMasterDataService {
   }
 
   activatePetType(adminUserId: string, petTypeId: string) {
-    return this.transitionPetType(
+    return this.transitionMasterData(
+      PET_TYPE,
       adminUserId,
       petTypeId,
       'INACTIVE',
@@ -248,7 +297,8 @@ export class AdminMasterDataService {
   }
 
   deactivatePetType(adminUserId: string, petTypeId: string) {
-    return this.transitionPetType(
+    return this.transitionMasterData(
+      PET_TYPE,
       adminUserId,
       petTypeId,
       'ACTIVE',
@@ -257,106 +307,49 @@ export class AdminMasterDataService {
     );
   }
 
-  private async transitionServiceCategory(
+  /**
+   * ACTIVE <-> INACTIVE for a master-data row (service category or pet type):
+   * lock, check the current status, save, then audit in the same transaction.
+   */
+  private transitionMasterData<
+    Row extends ServiceCategory | PetType,
+    Response,
+  >(
+    kind: MasterDataKind<Row, Response>,
     adminUserId: string,
-    categoryId: string,
+    id: string,
     expectedStatus: MasterDataStatus,
     nextStatus: MasterDataStatus,
     activityAction: AdminActivityAction,
   ) {
     return this.dataSource.transaction(async (manager) => {
-      const repository = manager.getRepository(ServiceCategory);
-      const category = await repository
-        .createQueryBuilder('category')
-        .setLock('pessimistic_write')
-        .where('category.id = :categoryId', { categoryId })
-        .getOne();
+      const row = await findLockedById(
+        manager,
+        kind.entity,
+        kind.alias,
+        id,
+        `${kind.label} not found`,
+      );
 
-      if (!category) {
-        throw new NotFoundException('Service category not found');
-      }
+      assertCurrentStatus(
+        row.status,
+        expectedStatus,
+        `${kind.label} must be ${expectedStatus} for this action`,
+      );
 
-      if (category.status !== expectedStatus) {
-        throw new ConflictException(
-          `Service category must be ${expectedStatus} for this action`,
-        );
-      }
+      const fromStatus = row.status;
+      row.status = nextStatus;
 
-      const fromStatus = category.status;
-      category.status = nextStatus;
-
-      const savedCategory = await repository.save(category);
+      const savedRow = await manager.getRepository(kind.entity).save(row);
       await this.adminActivityLogService.record(manager, {
         adminUserId,
         action: activityAction,
-        targetType: 'SERVICE_CATEGORY',
-        targetId: savedCategory.id,
+        targetType: kind.targetType,
+        targetId: savedRow.id,
         metadata: { fromStatus, toStatus: nextStatus },
       });
 
-      return this.toServiceCategoryResponse(savedCategory);
+      return kind.toResponse(savedRow);
     });
-  }
-
-  private async transitionPetType(
-    adminUserId: string,
-    petTypeId: string,
-    expectedStatus: MasterDataStatus,
-    nextStatus: MasterDataStatus,
-    activityAction: AdminActivityAction,
-  ) {
-    return this.dataSource.transaction(async (manager) => {
-      const repository = manager.getRepository(PetType);
-      const petType = await repository
-        .createQueryBuilder('petType')
-        .setLock('pessimistic_write')
-        .where('petType.id = :petTypeId', { petTypeId })
-        .getOne();
-
-      if (!petType) {
-        throw new NotFoundException('Pet type not found');
-      }
-
-      if (petType.status !== expectedStatus) {
-        throw new ConflictException(
-          `Pet type must be ${expectedStatus} for this action`,
-        );
-      }
-
-      const fromStatus = petType.status;
-      petType.status = nextStatus;
-
-      const savedPetType = await repository.save(petType);
-      await this.adminActivityLogService.record(manager, {
-        adminUserId,
-        action: activityAction,
-        targetType: 'PET_TYPE',
-        targetId: savedPetType.id,
-        metadata: { fromStatus, toStatus: nextStatus },
-      });
-
-      return this.toPetTypeResponse(savedPetType);
-    });
-  }
-
-  private toServiceCategoryResponse(category: ServiceCategory) {
-    return {
-      id: category.id,
-      name: category.name,
-      description: category.description,
-      status: category.status,
-      createdAt: category.createdAt,
-      updatedAt: category.updatedAt,
-    };
-  }
-
-  private toPetTypeResponse(petType: PetType) {
-    return {
-      id: petType.id,
-      name: petType.name,
-      status: petType.status,
-      createdAt: petType.createdAt,
-      updatedAt: petType.updatedAt,
-    };
   }
 }
