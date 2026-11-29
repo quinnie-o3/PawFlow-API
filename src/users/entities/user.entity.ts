@@ -61,10 +61,7 @@ import { Review } from '../../reviews/entities/review.entity';
   'chk_users_role',
   `"role" IN ('CUSTOMER', 'PROVIDER_OWNER', 'PROVIDER_STAFF', 'ADMIN')`,
 )
-@Check(
-  'chk_users_status',
-  `"status" IN ('ACTIVE', 'INACTIVE', 'SUSPENDED')`,
-)
+@Check('chk_users_status', `"status" IN ('ACTIVE', 'INACTIVE', 'SUSPENDED')`)
 @Index('uq_users_email_lower', { synchronize: false })
 export class User {
   @PrimaryGeneratedColumn({

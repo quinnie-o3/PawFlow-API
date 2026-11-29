@@ -15,7 +15,11 @@ export class VerificationEmailSentResponseDto {
   @ApiProperty({ example: VERIFICATION_SENT_MESSAGE })
   message!: string;
 
-  @ApiProperty({ description: 'When the e-mailed link expires.', format: 'date-time', type: String })
+  @ApiProperty({
+    description: 'When the e-mailed link expires.',
+    format: 'date-time',
+    type: String,
+  })
   expiresAt!: Date;
 }
 

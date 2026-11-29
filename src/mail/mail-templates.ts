@@ -23,12 +23,18 @@ function escapeHtml(value: string): string {
 }
 
 function lifetime(minutes: number): string {
-  if (minutes % 1440 === 0) return `${minutes / 1440} day${minutes === 1440 ? '' : 's'}`;
-  if (minutes % 60 === 0) return `${minutes / 60} hour${minutes === 60 ? '' : 's'}`;
+  if (minutes % 1440 === 0)
+    return `${minutes / 1440} day${minutes === 1440 ? '' : 's'}`;
+  if (minutes % 60 === 0)
+    return `${minutes / 60} hour${minutes === 60 ? '' : 's'}`;
   return `${minutes} minute${minutes === 1 ? '' : 's'}`;
 }
 
-function layout(title: string, paragraphs: string[], action: { label: string; link: string }): string {
+function layout(
+  title: string,
+  paragraphs: string[],
+  action: { label: string; link: string },
+): string {
   return [
     '<!doctype html><html><body style="font-family:Arial,sans-serif;color:#1f2933;line-height:1.5">',
     `<h2>${escapeHtml(title)}</h2>`,

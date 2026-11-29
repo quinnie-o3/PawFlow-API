@@ -56,7 +56,13 @@ export interface PushDeliveryConfig {
   sendTimeoutMs: number;
 }
 
-function integer(config: Pick<ConfigService, 'get'>, key: string, fallback: number, min: number, max: number): number {
+function integer(
+  config: Pick<ConfigService, 'get'>,
+  key: string,
+  fallback: number,
+  min: number,
+  max: number,
+): number {
   const raw = config.get<string>(key)?.trim();
   const value = raw ? Number(raw) : fallback;
   if (!Number.isInteger(value) || value < min || value > max) {
@@ -65,35 +71,62 @@ function integer(config: Pick<ConfigService, 'get'>, key: string, fallback: numb
   return value;
 }
 
-export function loadPushDeliveryConfig(config: Pick<ConfigService, 'get'>): PushDeliveryConfig {
+export function loadPushDeliveryConfig(
+  config: Pick<ConfigService, 'get'>,
+): PushDeliveryConfig {
   const nodeEnv = config.get<string>('NODE_ENV')?.trim().toLowerCase() ?? '';
   const deployed = (DEPLOYED_NODE_ENVS as readonly string[]).includes(nodeEnv);
-  const raw = config.get<string>('PUSH_DELIVERY_MODE')?.trim().toLowerCase() || '';
+  const raw =
+    config.get<string>('PUSH_DELIVERY_MODE')?.trim().toLowerCase() || '';
 
   if (!raw && deployed) {
-    throw new Error(`PUSH_DELIVERY_MODE must be set explicitly ("firebase" or "disabled") when NODE_ENV=${nodeEnv}`);
+    throw new Error(
+      `PUSH_DELIVERY_MODE must be set explicitly ("firebase" or "disabled") when NODE_ENV=${nodeEnv}`,
+    );
   }
   const mode = (raw || 'disabled') as PushDeliveryMode;
   if (!PUSH_DELIVERY_MODES.includes(mode)) {
-    throw new Error('PUSH_DELIVERY_MODE must be "disabled", "mock" or "firebase"');
+    throw new Error(
+      'PUSH_DELIVERY_MODE must be "disabled", "mock" or "firebase"',
+    );
   }
   if (mode === 'mock' && deployed) {
-    throw new Error(`PUSH_DELIVERY_MODE=mock is not allowed when NODE_ENV=${nodeEnv}`);
+    throw new Error(
+      `PUSH_DELIVERY_MODE=mock is not allowed when NODE_ENV=${nodeEnv}`,
+    );
   }
 
-  const firebaseProjectId = config.get<string>('FIREBASE_PROJECT_ID')?.trim() || null;
+  const firebaseProjectId =
+    config.get<string>('FIREBASE_PROJECT_ID')?.trim() || null;
   if (mode === 'firebase' && !firebaseProjectId) {
-    throw new Error('FIREBASE_PROJECT_ID is required when PUSH_DELIVERY_MODE=firebase');
+    throw new Error(
+      'FIREBASE_PROJECT_ID is required when PUSH_DELIVERY_MODE=firebase',
+    );
   }
-  if (firebaseProjectId && !FIREBASE_PROJECT_ID_PATTERN.test(firebaseProjectId)) {
+  if (
+    firebaseProjectId &&
+    !FIREBASE_PROJECT_ID_PATTERN.test(firebaseProjectId)
+  ) {
     throw new Error('FIREBASE_PROJECT_ID is not a valid Firebase project id');
   }
 
   return {
     mode,
     modeExplicit: Boolean(raw),
-    ttlSeconds: integer(config, 'PUSH_DELIVERY_TTL_SECONDS', DEFAULT_PUSH_DELIVERY_TTL_SECONDS, MIN_PUSH_DELIVERY_TTL_SECONDS, MAX_PUSH_DELIVERY_TTL_SECONDS),
+    ttlSeconds: integer(
+      config,
+      'PUSH_DELIVERY_TTL_SECONDS',
+      DEFAULT_PUSH_DELIVERY_TTL_SECONDS,
+      MIN_PUSH_DELIVERY_TTL_SECONDS,
+      MAX_PUSH_DELIVERY_TTL_SECONDS,
+    ),
     firebaseProjectId,
-    sendTimeoutMs: integer(config, 'PUSH_SEND_TIMEOUT_MS', DEFAULT_PUSH_SEND_TIMEOUT_MS, MIN_PUSH_SEND_TIMEOUT_MS, MAX_PUSH_SEND_TIMEOUT_MS),
+    sendTimeoutMs: integer(
+      config,
+      'PUSH_SEND_TIMEOUT_MS',
+      DEFAULT_PUSH_SEND_TIMEOUT_MS,
+      MIN_PUSH_SEND_TIMEOUT_MS,
+      MAX_PUSH_SEND_TIMEOUT_MS,
+    ),
   };
 }

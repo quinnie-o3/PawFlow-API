@@ -16,7 +16,8 @@ export class ChangePasswordDto {
 
   @ApiProperty({
     example: 'EvenStrongerPassword456',
-    description: 'The new password (same policy as registration). Must differ from the current password.',
+    description:
+      'The new password (same policy as registration). Must differ from the current password.',
     minLength: PASSWORD_MIN_LENGTH,
     maxLength: PASSWORD_MAX_LENGTH,
   })

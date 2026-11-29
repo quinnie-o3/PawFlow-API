@@ -5,7 +5,11 @@ import { UpdateAvailabilitySlotDto } from '../../availability/dto/update-availab
 import { CreatePetDto } from '../../pets/dto/create-pet.dto';
 import { UpdatePetDto } from '../../pets/dto/update-pet.dto';
 import { GLOBAL_VALIDATION_PIPE_OPTIONS } from '../pipes/validation-pipe.options';
-import { getTodayDateString, isCalendarDateString } from './calendar-date.util';
+import {
+  addCalendarDays,
+  getTodayDateString,
+  isCalendarDateString,
+} from './calendar-date.util';
 
 const pipe = new ValidationPipe(GLOBAL_VALIDATION_PIPE_OPTIONS);
 
@@ -80,6 +84,21 @@ describe('getTodayDateString', () => {
     // 00:30 local time on Jan 15 is still Jan 14 in UTC for UTC+ zones.
     expect(getTodayDateString(new Date(2026, 0, 15, 0, 30))).toBe('2026-01-15');
     expect(getTodayDateString(new Date(2026, 0, 15, 23, 59))).toBe('2026-01-15');
+  });
+});
+
+describe('addCalendarDays', () => {
+  it.each([
+    ['2026-11-29', 1, '2026-11-30'],
+    ['2026-11-30', 1, '2026-12-01'],
+    ['2026-12-31', 1, '2027-01-01'],
+    ['2028-02-28', 1, '2028-02-29'],
+    ['2027-02-28', 1, '2027-03-01'],
+    ['2026-03-01', -1, '2026-02-28'],
+    ['2026-11-29', -29, '2026-10-31'],
+    ['2026-11-29', 0, '2026-11-29'],
+  ])('%s %+d day(s) -> %s', (date, days, expected) => {
+    expect(addCalendarDays(date, days)).toBe(expected);
   });
 });
 

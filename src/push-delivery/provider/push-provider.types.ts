@@ -1,4 +1,7 @@
-import type { NotificationTargetType, NotificationType } from '../../notifications/notification-types';
+import type {
+  NotificationTargetType,
+  NotificationType,
+} from '../../notifications/notification-types';
 import type { RegistrationKind } from '../../push-devices/push-device-types';
 
 /**
@@ -72,13 +75,21 @@ export type DeliveryResult =
   | { outcome: 'INVALID_REQUEST'; code: string }
   | { outcome: 'INVALID_PAYLOAD'; code: string }
   | { outcome: 'RATE_LIMITED'; code: string; retryAfterMs: number | null }
-  | { outcome: 'TRANSIENT'; code: string; ambiguous: boolean; retryAfterMs: number | null }
+  | {
+      outcome: 'TRANSIENT';
+      code: string;
+      ambiguous: boolean;
+      retryAfterMs: number | null;
+    }
   | { outcome: 'CONFIGURATION'; code: string }
   | { outcome: 'DISABLED' };
 
 export interface PushProvider {
   readonly name: 'disabled' | 'mock' | 'firebase';
-  send(destination: PushDestination, message: PushMessage): Promise<DeliveryResult>;
+  send(
+    destination: PushDestination,
+    message: PushMessage,
+  ): Promise<DeliveryResult>;
 }
 
 /** Nest injection token of the configured PushProvider. */

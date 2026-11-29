@@ -1,7 +1,11 @@
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { Injectable, Logger, type OnApplicationBootstrap } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  type OnApplicationBootstrap,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DataSource } from 'typeorm';
 
@@ -14,7 +18,9 @@ export type SchemaStatus = 'current' | 'pending' | 'ahead' | 'unknown';
  * names (`<timestamp>-<Name>.(js|ts)` -> `<Name><timestamp>`, the TypeORM
  * class-name convention used by every PawFlow migration).
  */
-export function expectedMigrationNames(dir = join(__dirname, '..', 'database', 'migrations')): string[] {
+export function expectedMigrationNames(
+  dir = join(__dirname, '..', 'database', 'migrations'),
+): string[] {
   return readdirSync(dir)
     .map((file) => /^(\d+)-([A-Za-z0-9]+)\.(js|ts)$/.exec(file))
     .filter((m): m is RegExpExecArray => m !== null)
@@ -23,12 +29,19 @@ export function expectedMigrationNames(dir = join(__dirname, '..', 'database', '
 }
 
 /** Compares the applied migrations (migrations table) with the build's migrations. */
-export function compareSchema(expected: readonly string[], applied: readonly string[]): { status: SchemaStatus; pending: number; unknown: number } {
+export function compareSchema(
+  expected: readonly string[],
+  applied: readonly string[],
+): { status: SchemaStatus; pending: number; unknown: number } {
   const appliedSet = new Set(applied);
   const expectedSet = new Set(expected);
   const pending = expected.filter((n) => !appliedSet.has(n)).length;
   const unknown = applied.filter((n) => !expectedSet.has(n)).length;
-  return { status: pending > 0 ? 'pending' : unknown > 0 ? 'ahead' : 'current', pending, unknown };
+  return {
+    status: pending > 0 ? 'pending' : unknown > 0 ? 'ahead' : 'current',
+    pending,
+    unknown,
+  };
 }
 
 /**
@@ -53,29 +66,54 @@ export class SchemaStatusService implements OnApplicationBootstrap {
   }
 
   get enforced(): boolean {
-    const raw = this.config.get<string>('MIGRATIONS_CHECK')?.trim().toLowerCase();
-    return (raw || (isDeployedEnvironment(this.config.get<string>('NODE_ENV')) ? 'enforce' : 'off')) === 'enforce';
+    const raw = this.config
+      .get<string>('MIGRATIONS_CHECK')
+      ?.trim()
+      .toLowerCase();
+    return (
+      (raw ||
+        (isDeployedEnvironment(this.config.get<string>('NODE_ENV'))
+          ? 'enforce'
+          : 'off')) === 'enforce'
+    );
   }
 
   async onApplicationBootstrap(): Promise<void> {
     let pending = 0;
     let unknown = 0;
     try {
-      const applied = ((await this.dataSource.query('SELECT name FROM migrations')) as Array<{ name: string }>).map((r) => r.name);
-      ({ status: this.current, pending, unknown } = compareSchema(expectedMigrationNames(), applied));
+      const applied = (
+        (await this.dataSource.query('SELECT name FROM migrations')) as Array<{
+          name: string;
+        }>
+      ).map((r) => r.name);
+      ({
+        status: this.current,
+        pending,
+        unknown,
+      } = compareSchema(expectedMigrationNames(), applied));
     } catch (error) {
       this.current = 'unknown';
-      this.logger.error(`Schema status could not be read (${error instanceof Error ? error.name : 'error'})`);
+      this.logger.error(
+        `Schema status could not be read (${error instanceof Error ? error.name : 'error'})`,
+      );
     }
 
     if (this.current === 'current') {
       this.logger.log('Database schema matches this build');
       return;
     }
-    const detail = this.current === 'unknown' ? 'migration state unreadable' : `${pending} pending, ${unknown} not in this build`;
+    const detail =
+      this.current === 'unknown'
+        ? 'migration state unreadable'
+        : `${pending} pending, ${unknown} not in this build`;
     if (this.enforced) {
-      throw new Error(`Database schema check failed (${detail}); apply this release's migrations before starting (MIGRATIONS_CHECK=enforce)`);
+      throw new Error(
+        `Database schema check failed (${detail}); apply this release's migrations before starting (MIGRATIONS_CHECK=enforce)`,
+      );
     }
-    this.logger.warn(`Database schema is not at this build's level (${detail}); MIGRATIONS_CHECK=off`);
+    this.logger.warn(
+      `Database schema is not at this build's level (${detail}); MIGRATIONS_CHECK=off`,
+    );
   }
 }

@@ -76,7 +76,9 @@ export const PROVIDER_REVIEW_COLUMNS = `
   r.responded_by::text AS responded_by,
   ru.full_name AS responder_full_name`;
 
-export function toProviderReviewView(row: ProviderReviewRow): ProviderReviewView {
+export function toProviderReviewView(
+  row: ProviderReviewRow,
+): ProviderReviewView {
   return {
     id: row.id,
     rating: Number(row.rating),
@@ -98,40 +100,87 @@ export function toProviderReviewView(row: ProviderReviewRow): ProviderReviewView
             respondedBy:
               row.responded_by === null
                 ? null
-                : { id: row.responded_by, fullName: row.responder_full_name ?? '' },
+                : {
+                    id: row.responded_by,
+                    fullName: row.responder_full_name ?? '',
+                  },
           },
   };
 }
 
 export const PROVIDER_REVIEW_SCHEMA: SchemaObject = {
   type: 'object',
-  required: ['id', 'rating', 'comment', 'isVisible', 'createdAt', 'booking', 'customer', 'response'],
+  required: [
+    'id',
+    'rating',
+    'comment',
+    'isVisible',
+    'createdAt',
+    'booking',
+    'customer',
+    'response',
+  ],
   properties: {
-    id: { type: 'string', example: '41', description: 'BIGINT id as a string.' },
+    id: {
+      type: 'string',
+      example: '41',
+      description: 'BIGINT id as a string.',
+    },
     rating: { type: 'integer', minimum: 1, maximum: 5, example: 2 },
     comment: { type: 'string', nullable: true, example: 'Late by 20 minutes.' },
-    isVisible: { type: 'boolean', example: true, description: 'false = hidden by an administrator (not shown publicly, not in the rating).' },
+    isVisible: {
+      type: 'boolean',
+      example: true,
+      description:
+        'false = hidden by an administrator (not shown publicly, not in the rating).',
+    },
     createdAt: { type: 'string', format: 'date-time' },
     booking: {
       type: 'object',
       properties: {
         id: { type: 'string', example: '310' },
-        service: { type: 'object', properties: { id: { type: 'string', example: '7' }, name: { type: 'string', example: 'Full grooming' } } },
-        slot: { type: 'object', properties: { slotDate: { type: 'string', example: '2026-11-09' }, startTime: { type: 'string', example: '09:00:00' } } },
+        service: {
+          type: 'object',
+          properties: {
+            id: { type: 'string', example: '7' },
+            name: { type: 'string', example: 'Full grooming' },
+          },
+        },
+        slot: {
+          type: 'object',
+          properties: {
+            slotDate: { type: 'string', example: '2026-11-09' },
+            startTime: { type: 'string', example: '09:00:00' },
+          },
+        },
       },
     },
-    customer: { type: 'object', properties: { fullName: { type: 'string', example: 'Nguyen An' } } },
+    customer: {
+      type: 'object',
+      properties: { fullName: { type: 'string', example: 'Nguyen An' } },
+    },
     response: {
       type: 'object',
       nullable: true,
       properties: {
-        text: { type: 'string', example: 'Sorry for the wait. We have added a groomer on Saturdays.' },
-        respondedAt: { type: 'string', format: 'date-time', description: 'PostgreSQL time of the response.' },
+        text: {
+          type: 'string',
+          example: 'Sorry for the wait. We have added a groomer on Saturdays.',
+        },
+        respondedAt: {
+          type: 'string',
+          format: 'date-time',
+          description: 'PostgreSQL time of the response.',
+        },
         respondedBy: {
           type: 'object',
           nullable: true,
-          description: 'The provider owner who responded; null only if that account was deleted.',
-          properties: { id: { type: 'string', example: '12' }, fullName: { type: 'string', example: 'Tran Binh' } },
+          description:
+            'The provider owner who responded; null only if that account was deleted.',
+          properties: {
+            id: { type: 'string', example: '12' },
+            fullName: { type: 'string', example: 'Tran Binh' },
+          },
         },
       },
     },

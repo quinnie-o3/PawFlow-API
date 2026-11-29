@@ -10,11 +10,12 @@ import { ReviewsController } from './reviews.controller';
 import { ReviewsService } from './reviews.service';
 
 @Module({
-  imports: [
-    TypeOrmModule.forFeature([Review]),
-    AuthModule,
+  imports: [TypeOrmModule.forFeature([Review]), AuthModule],
+  controllers: [
+    ReviewsController,
+    ReviewQueriesController,
+    ProviderReviewsController,
   ],
-  controllers: [ReviewsController, ReviewQueriesController, ProviderReviewsController],
   providers: [ReviewsService, ProviderReviewsService],
   exports: [ReviewsService],
 })

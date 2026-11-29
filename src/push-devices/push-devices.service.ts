@@ -1,4 +1,10 @@
-import { ConflictException, Injectable, Logger, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  Logger,
+  NotFoundException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DataSource, type EntityManager } from 'typeorm';
 
@@ -109,21 +115,35 @@ export class PushDevicesService {
     configService: ConfigService,
   ) {
     this.keys = loadPushRegistrationKeys(configService);
-    const stale = Number(configService.get<string>('PUSH_DEVICE_STALE_DAYS') ?? DEFAULT_PUSH_STALE_DAYS);
+    const stale = Number(
+      configService.get<string>('PUSH_DEVICE_STALE_DAYS') ??
+        DEFAULT_PUSH_STALE_DAYS,
+    );
     if (!Number.isInteger(stale) || stale < 1 || stale > 365) {
-      throw new Error('PUSH_DEVICE_STALE_DAYS must be an integer between 1 and 365');
+      throw new Error(
+        'PUSH_DEVICE_STALE_DAYS must be an integer between 1 and 365',
+      );
     }
     this.staleDays = stale;
     if (this.keys.derivedForDevelopment) {
-      this.logger.warn('PUSH_REGISTRATION_KEYS / PUSH_REGISTRATION_HASH_KEY not set: using development keys derived from JWT_SECRET (not allowed in production)');
+      this.logger.warn(
+        'PUSH_REGISTRATION_KEYS / PUSH_REGISTRATION_HASH_KEY not set: using development keys derived from JWT_SECRET (not allowed in production)',
+      );
     }
   }
 
-  async register(actor: AuthenticatedUser, input: RegisterPushDeviceInput): Promise<{ result: RegistrationResult; device: PushDeviceView }> {
+  async register(
+    actor: AuthenticatedUser,
+    input: RegisterPushDeviceInput,
+  ): Promise<{ result: RegistrationResult; device: PushDeviceView }> {
     const sessionId = actor.sessionId;
     if (!sessionId) throw new UnauthorizedException();
 
-    const hash = hashRegistration(this.keys, input.registrationKind, input.registrationValue);
+    const hash = hashRegistration(
+      this.keys,
+      input.registrationKind,
+      input.registrationValue,
+    );
     const ciphertext = encryptRegistration(this.keys, input.registrationValue);
 
     const outcome = await this.dataSource.transaction(async (m) => {
@@ -134,11 +154,19 @@ export class PushDevicesService {
           FOR UPDATE OF s`,
         [sessionId, actor.id],
       )) as { revoked_at: Date | null; live: boolean; status: string }[];
-      if (!session || session.revoked_at || !session.live || session.status !== 'ACTIVE') {
+      if (
+        !session ||
+        session.revoked_at ||
+        !session.live ||
+        session.status !== 'ACTIVE'
+      ) {
         throw new UnauthorizedException();
       }
 
-      await m.query(`SELECT pg_advisory_xact_lock($1, $2)`, [ADVISORY_NAMESPACE, parseInt(hash.slice(0, 8), 16) | 0]);
+      await m.query(`SELECT pg_advisory_xact_lock($1, $2)`, [
+        ADVISORY_NAMESPACE,
+        parseInt(hash.slice(0, 8), 16) | 0,
+      ]);
 
       const lost = (await m.query(
         `SELECT 1 FROM push_devices WHERE registration_kind = $1 AND registration_hash = $2 AND auth_session_id = $3 AND revocation_reason = 'TRANSFERRED' LIMIT 1`,
@@ -148,7 +176,8 @@ export class PushDevicesService {
         throw new ConflictException({
           statusCode: 409,
           error: 'Conflict',
-          message: 'This installation was registered by another account since; log in again to use it',
+          message:
+            'This installation was registered by another account since; log in again to use it',
           code: 'REGISTRATION_TRANSFERRED',
         });
       }
@@ -161,18 +190,27 @@ export class PushDevicesService {
         [input.registrationKind, hash],
       )) as { id: string; auth_session_id: string; platform: PushPlatform }[];
 
-      if (sameDestination?.auth_session_id === sessionId && sameDestination.platform === input.platform) {
-        const [row] = (await m.query(
-          `UPDATE push_devices SET last_seen_at = GREATEST(now(), last_seen_at) WHERE id = $1
+      if (
+        sameDestination?.auth_session_id === sessionId &&
+        sameDestination.platform === input.platform
+      ) {
+        const [row] = (
+          await m.query(
+            `UPDATE push_devices SET last_seen_at = GREATEST(now(), last_seen_at) WHERE id = $1
            RETURNING id::text AS id, auth_session_id, registration_kind, platform, registered_at, last_seen_at`,
-          [sameDestination.id],
-        ))[0] as DeviceRow[];
+            [sameDestination.id],
+          )
+        )[0] as DeviceRow[];
         return { result: 'REFRESHED' as const, row };
       }
       if (sameDestination) {
         transferred = sameDestination.auth_session_id !== sessionId;
         rotated = !transferred;
-        await this.revokeRow(m, sameDestination.id, transferred ? 'TRANSFERRED' : 'ROTATED');
+        await this.revokeRow(
+          m,
+          sameDestination.id,
+          transferred ? 'TRANSFERRED' : 'ROTATED',
+        );
       }
 
       const previous = (await m.query(
@@ -188,7 +226,14 @@ export class PushDevicesService {
         `INSERT INTO push_devices (user_id, auth_session_id, registration_kind, registration_hash, registration_ciphertext, platform)
          VALUES ($1, $2, $3, $4, $5, $6)
          RETURNING id::text AS id, auth_session_id, registration_kind, platform, registered_at, last_seen_at`,
-        [actor.id, sessionId, input.registrationKind, hash, ciphertext, input.platform],
+        [
+          actor.id,
+          sessionId,
+          input.registrationKind,
+          hash,
+          ciphertext,
+          input.platform,
+        ],
       )) as DeviceRow[];
 
       await m.query(
@@ -196,11 +241,23 @@ export class PushDevicesService {
         [actor.id, REVOKED_RETENTION_DAYS],
       );
 
-      return { result: (transferred ? 'TRANSFERRED' : rotated ? 'ROTATED' : 'CREATED') as RegistrationResult, row };
+      return {
+        result: (transferred
+          ? 'TRANSFERRED'
+          : rotated
+            ? 'ROTATED'
+            : 'CREATED') as RegistrationResult,
+        row,
+      };
     });
 
-    this.logger.log(`Push device ${outcome.result.toLowerCase()} (device ${outcome.row.id}, ${input.registrationKind}, ${input.platform}, ${registrationRef(hash)})`);
-    return { result: outcome.result, device: this.toView(outcome.row, sessionId) };
+    this.logger.log(
+      `Push device ${outcome.result.toLowerCase()} (device ${outcome.row.id}, ${input.registrationKind}, ${input.platform}, ${registrationRef(hash)})`,
+    );
+    return {
+      result: outcome.result,
+      device: this.toView(outcome.row, sessionId),
+    };
   }
 
   /** The caller's active registrations (all of their sessions), newest first. */
@@ -221,7 +278,10 @@ export class PushDevicesService {
       [deviceId, actor.id],
     )) as [unknown[], number];
     if (rows.length === 1) return;
-    const exists = (await this.dataSource.query(`SELECT 1 FROM push_devices WHERE id = $1 AND user_id = $2`, [deviceId, actor.id])) as unknown[];
+    const exists = (await this.dataSource.query(
+      `SELECT 1 FROM push_devices WHERE id = $1 AND user_id = $2`,
+      [deviceId, actor.id],
+    )) as unknown[];
     if (exists.length === 0) throw new NotFoundException(PUSH_DEVICE_NOT_FOUND);
   }
 
@@ -238,14 +298,31 @@ export class PushDevicesService {
        ${SEND_ELIGIBLE_FROM_WHERE}
         ORDER BY d.id`,
       [userId, this.staleDays],
-    )) as { id: string; registration_kind: RegistrationKind; registration_ciphertext: string; platform: PushPlatform; last_seen_at: Date }[];
+    )) as {
+      id: string;
+      registration_kind: RegistrationKind;
+      registration_ciphertext: string;
+      platform: PushPlatform;
+      last_seen_at: Date;
+    }[];
 
     const targets: PushSendTarget[] = [];
     for (const r of rows) {
       try {
-        targets.push({ deviceId: r.id, registrationKind: r.registration_kind, registrationValue: decryptRegistration(this.keys, r.registration_ciphertext), platform: r.platform, lastSeenAt: r.last_seen_at });
+        targets.push({
+          deviceId: r.id,
+          registrationKind: r.registration_kind,
+          registrationValue: decryptRegistration(
+            this.keys,
+            r.registration_ciphertext,
+          ),
+          platform: r.platform,
+          lastSeenAt: r.last_seen_at,
+        });
       } catch (error) {
-        this.logger.error(`Push device ${r.id} cannot be decrypted (${error instanceof Error ? error.message : 'unknown error'}); skipped`);
+        this.logger.error(
+          `Push device ${r.id} cannot be decrypted (${error instanceof Error ? error.message : 'unknown error'}); skipped`,
+        );
       }
     }
     return targets;
@@ -258,7 +335,10 @@ export class PushDevicesService {
    * is no longer ACTIVE, or it does not belong to `userId`.
    */
   async isSendEligible(deviceId: string, userId: string): Promise<boolean> {
-    const rows = (await this.dataSource.query(`SELECT 1 ${SEND_ELIGIBLE_FROM_WHERE} AND d.id = $3`, [userId, this.staleDays, deviceId])) as unknown[];
+    const rows = (await this.dataSource.query(
+      `SELECT 1 ${SEND_ELIGIBLE_FROM_WHERE} AND d.id = $3`,
+      [userId, this.staleDays, deviceId],
+    )) as unknown[];
     return rows.length === 1;
   }
 
@@ -269,13 +349,21 @@ export class PushDevicesService {
    * is kept. A rotated registration is a different row, so a stale failure
    * for an old device id can never revoke a newer one. Idempotent.
    */
-  async markInvalid(deviceId: string, attemptedAt: Date, reason: Extract<PushRevocationReason, 'INVALID_REGISTRATION' | 'STALE'> = 'INVALID_REGISTRATION'): Promise<{ revoked: boolean }> {
+  async markInvalid(
+    deviceId: string,
+    attemptedAt: Date,
+    reason: Extract<
+      PushRevocationReason,
+      'INVALID_REGISTRATION' | 'STALE'
+    > = 'INVALID_REGISTRATION',
+  ): Promise<{ revoked: boolean }> {
     const [rows] = (await this.dataSource.query(
       `UPDATE push_devices SET revoked_at = now(), revocation_reason = $3
         WHERE id = $1 AND revoked_at IS NULL AND last_seen_at <= $2 RETURNING id`,
       [deviceId, attemptedAt, reason],
     )) as [unknown[], number];
-    if (rows.length === 1) this.logger.warn(`Push device ${deviceId} revoked: ${reason}`);
+    if (rows.length === 1)
+      this.logger.warn(`Push device ${deviceId} revoked: ${reason}`);
     return { revoked: rows.length === 1 };
   }
 
@@ -289,17 +377,28 @@ export class PushDevicesService {
     return count ?? 0;
   }
 
-  private async revokeRow(m: EntityManager, id: string, reason: PushRevocationReason): Promise<void> {
-    await m.query(`UPDATE push_devices SET revoked_at = now(), revocation_reason = $2 WHERE id = $1 AND revoked_at IS NULL`, [id, reason]);
+  private async revokeRow(
+    m: EntityManager,
+    id: string,
+    reason: PushRevocationReason,
+  ): Promise<void> {
+    await m.query(
+      `UPDATE push_devices SET revoked_at = now(), revocation_reason = $2 WHERE id = $1 AND revoked_at IS NULL`,
+      [id, reason],
+    );
   }
 
-  private toView(row: DeviceRow, currentSessionId: string | undefined): PushDeviceView {
+  private toView(
+    row: DeviceRow,
+    currentSessionId: string | undefined,
+  ): PushDeviceView {
     return {
       id: row.id,
       platform: row.platform,
       registrationKind: row.registration_kind,
       current: row.auth_session_id === currentSessionId,
-      stale: row.last_seen_at.getTime() < Date.now() - this.staleDays * 86_400_000,
+      stale:
+        row.last_seen_at.getTime() < Date.now() - this.staleDays * 86_400_000,
       registeredAt: row.registered_at,
       lastSeenAt: row.last_seen_at,
     };

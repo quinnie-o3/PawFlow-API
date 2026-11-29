@@ -1,9 +1,4 @@
-import {
-  Controller,
-  Get,
-  Param,
-  Query,
-} from '@nestjs/common';
+import { Controller, Get, Param, Query } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiNotFoundResponse,
@@ -81,9 +76,7 @@ const PUBLIC_SLOT_SCHEMA = {
 @Public()
 @Controller('availability/public')
 export class PublicAvailabilityController {
-  constructor(
-    private readonly availabilityService: AvailabilityService,
-  ) {}
+  constructor(private readonly availabilityService: AvailabilityService) {}
 
   @Get()
   @ApiOperation({
@@ -136,15 +129,12 @@ export class PublicAvailabilityController {
     description: 'Availability slot ID is invalid.',
   })
   @ApiNotFoundResponse({
-    description:
-      'The slot does not exist or is not currently bookable.',
+    description: 'The slot does not exist or is not currently bookable.',
   })
   getPublicSlotById(
     @Param('id', ParseBigIntIdPipe)
     slotId: string,
   ) {
-    return this.availabilityService.getPublicSlotById(
-      slotId,
-    );
+    return this.availabilityService.getPublicSlotById(slotId);
   }
 }

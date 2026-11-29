@@ -9,14 +9,17 @@ import {
   MinLength,
   ValidateBy,
 } from 'class-validator';
-import {
-  ApiProperty,
-  ApiPropertyOptional,
-} from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 import { isPostgresBigIntId } from '../../common/pipes/parse-bigint-id.pipe';
-import { toBigIntIdStringIfSafeInteger, toNumberIfNumericString } from '../../common/utils/strict-input.util';
-import { IsCalendarDate, IsNotFutureCalendarDate } from '../../common/utils/calendar-date.util';
+import {
+  toBigIntIdStringIfSafeInteger,
+  toNumberIfNumericString,
+} from '../../common/utils/strict-input.util';
+import {
+  IsCalendarDate,
+  IsNotFutureCalendarDate,
+} from '../../common/utils/calendar-date.util';
 
 export class CreatePetDto {
   @ApiProperty({
@@ -39,9 +42,7 @@ export class CreatePetDto {
     minLength: 1,
     maxLength: 100,
   })
-  @Transform(({ value }) =>
-    typeof value === 'string' ? value.trim() : value,
-  )
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()
   @MinLength(1)
   @MaxLength(100)
@@ -68,7 +69,8 @@ export class CreatePetDto {
 
   @ApiPropertyOptional({
     example: '2023-05-20',
-    description: 'Pet date of birth in YYYY-MM-DD format. Cannot be in the future.',
+    description:
+      'Pet date of birth in YYYY-MM-DD format. Cannot be in the future.',
     format: 'date',
   })
   @IsOptional()

@@ -119,6 +119,18 @@ export function getTodayDateString(now: Date = new Date()): string {
 }
 
 /**
+ * Adds `days` (may be negative) to a `YYYY-MM-DD` calendar date and returns
+ * the result in the same form. The arithmetic runs in UTC, so it is
+ * independent of the server time zone and of DST transitions.
+ */
+export function addCalendarDays(date: string, days: number): string {
+  const value = new Date(`${date}T00:00:00.000Z`);
+  value.setUTCDate(value.getUTCDate() + days);
+
+  return value.toISOString().slice(0, 10);
+}
+
+/**
  * Current local time of day as `HH:mm`, in the same server time zone as
  * `getTodayDateString`. Booking compares slot start times against this value.
  */
@@ -172,9 +184,7 @@ export function IsCalendarDateTime(validationOptions?: ValidationOptions) {
  * Rejects calendar dates after today (server local date). Today is allowed.
  * Non-dates are left to `IsCalendarDate` so only one message is reported.
  */
-export function IsNotFutureCalendarDate(
-  validationOptions?: ValidationOptions,
-) {
+export function IsNotFutureCalendarDate(validationOptions?: ValidationOptions) {
   return ValidateBy(
     {
       name: 'isNotFutureCalendarDate',

@@ -3,9 +3,11 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { DataSource, QueryFailedError } from 'typeorm';
+import { DataSource } from 'typeorm';
 
-import { Booking } from '../bookings/entities/booking.entity';
+import { findLockedCustomerBooking } from '../bookings/booking-access';
+import { toConflictIfUniqueViolation } from '../common/utils/db-errors';
+import { PUBLIC_PROVIDER_APPROVAL_STATUS } from '../common/utils/public-visibility.util';
 import { Provider } from '../providers/entities/provider.entity';
 import { CreateReviewDto } from './dto/create-review.dto';
 import { Review } from './entities/review.entity';
@@ -21,26 +23,17 @@ export class ReviewsService {
   ) {
     try {
       return await this.dataSource.transaction(async (manager) => {
-        const bookingsRepository = manager.getRepository(Booking);
         const reviewsRepository = manager.getRepository(Review);
         const providersRepository = manager.getRepository(Provider);
 
         // Lock the booking so two concurrent review requests for the same
-        // booking cannot both pass the eligibility checks.
-        const booking = await bookingsRepository
-          .createQueryBuilder('booking')
-          .setLock('pessimistic_write')
-          .where('booking.id = :bookingId', { bookingId })
-          .getOne();
-
-        if (!booking) {
-          throw new NotFoundException('Booking not found');
-        }
-
-        // Another customer's booking is indistinguishable from a missing one.
-        if (booking.customerId !== customerId) {
-          throw new NotFoundException('Booking not found');
-        }
+        // booking cannot both pass the eligibility checks. Another customer's
+        // booking is indistinguishable from a missing one (C-01).
+        const booking = await findLockedCustomerBooking(
+          manager,
+          bookingId,
+          customerId,
+        );
 
         if (booking.status !== 'COMPLETED') {
           throw new ConflictException(
@@ -111,19 +104,10 @@ export class ReviewsService {
     } catch (error) {
       // Database UNIQUE(booking_id) is the final protection against
       // duplicate reviews.
-      if (error instanceof QueryFailedError) {
-        const driverError = error.driverError as {
-          code?: string;
-        };
-
-        if (driverError.code === '23505') {
-          throw new ConflictException(
-            'A review has already been submitted for this booking',
-          );
-        }
-      }
-
-      throw error;
+      throw toConflictIfUniqueViolation(
+        error,
+        'A review has already been submitted for this booking',
+      );
     }
   }
 
@@ -146,7 +130,10 @@ export class ReviewsService {
     // SUSPENDED and missing providers share one 404 so the response does not
     // reveal whether a non-approved provider exists.
     const provider = await providersRepository.findOne({
-      where: { id: providerId, approvalStatus: 'APPROVED' },
+      where: {
+        id: providerId,
+        approvalStatus: PUBLIC_PROVIDER_APPROVAL_STATUS,
+      },
     });
 
     if (!provider) {

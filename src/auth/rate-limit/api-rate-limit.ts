@@ -45,9 +45,12 @@ export class ApiRateLimitGuard implements CanActivate {
   async canActivate(context: ExecutionContext): Promise<boolean> {
     if (context.getType() !== 'http') return true;
     const targets = [context.getHandler(), context.getClass()];
-    if (this.reflector.getAllAndOverride<boolean>(SKIP_API_RATE_LIMIT, targets)) return true;
+    if (this.reflector.getAllAndOverride<boolean>(SKIP_API_RATE_LIMIT, targets))
+      return true;
 
-    const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, targets) === true;
+    const isPublic =
+      this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, targets) ===
+      true;
     const scopes: ApiRateLimitScope[] = isPublic ? ['api', 'public'] : ['api'];
     const request = context.switchToHttp().getRequest<Request>();
     await this.rateLimits.consumeApi(scopes, { ip: request.ip });
@@ -69,11 +72,24 @@ export class ApiUserRateLimitInterceptor implements NestInterceptor {
 
   intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
     if (context.getType() !== 'http') return next.handle();
-    if (this.reflector.getAllAndOverride<boolean>(SKIP_API_RATE_LIMIT, [context.getHandler(), context.getClass()])) return next.handle();
-    const request = context.switchToHttp().getRequest<Request & { user?: { id?: unknown } }>();
-    const userId = typeof request.user?.id === 'string' ? request.user.id : null;
+    if (
+      this.reflector.getAllAndOverride<boolean>(SKIP_API_RATE_LIMIT, [
+        context.getHandler(),
+        context.getClass(),
+      ])
+    )
+      return next.handle();
+    const request = context
+      .switchToHttp()
+      .getRequest<Request & { user?: { id?: unknown } }>();
+    const userId =
+      typeof request.user?.id === 'string' ? request.user.id : null;
     if (!userId) return next.handle();
-    const scope: ApiRateLimitScope = READ_METHODS.has(request.method) ? 'user-read' : 'user-write';
-    return from(this.rateLimits.consumeApi([scope], { userId })).pipe(switchMap(() => next.handle()));
+    const scope: ApiRateLimitScope = READ_METHODS.has(request.method)
+      ? 'user-read'
+      : 'user-write';
+    return from(this.rateLimits.consumeApi([scope], { userId })).pipe(
+      switchMap(() => next.handle()),
+    );
   }
 }

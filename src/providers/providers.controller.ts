@@ -39,9 +39,7 @@ import { UpdateProviderWorkingHourDto } from './dto/update-provider-working-hour
 @ApiBearerAuth('access-token')
 @Controller('providers')
 export class ProvidersController {
-  constructor(
-    private readonly providersService: ProvidersService,
-  ) {}
+  constructor(private readonly providersService: ProvidersService) {}
 
   @Post()
   @Roles('CUSTOMER')
@@ -60,21 +58,16 @@ export class ProvidersController {
     description: 'Authentication is required.',
   })
   @ApiForbiddenResponse({
-    description:
-      'Only a customer account can register a provider profile.',
+    description: 'Only a customer account can register a provider profile.',
   })
   @ApiConflictResponse({
-    description:
-      'This account already owns a provider profile.',
+    description: 'This account already owns a provider profile.',
   })
   createMyProvider(
     @CurrentUser() user: AuthenticatedUser,
     @Body() createProviderDto: CreateProviderDto,
   ) {
-    return this.providersService.createMyProvider(
-      user,
-      createProviderDto,
-    );
+    return this.providersService.createMyProvider(user, createProviderDto);
   }
 
   @Get('me')
@@ -91,15 +84,12 @@ export class ProvidersController {
     description: 'Authentication is required.',
   })
   @ApiForbiddenResponse({
-    description:
-      'Only provider owners can access this resource.',
+    description: 'Only provider owners can access this resource.',
   })
   @ApiNotFoundResponse({
     description: 'Provider profile was not found.',
   })
-  getMyProvider(
-    @CurrentUser() user: AuthenticatedUser,
-  ) {
+  getMyProvider(@CurrentUser() user: AuthenticatedUser) {
     return this.providersService.getMyProvider(user.id);
   }
 
@@ -131,21 +121,28 @@ export class ProvidersController {
     @CurrentUser() user: AuthenticatedUser,
     @Body() updateProviderDto: UpdateProviderDto,
   ) {
-    return this.providersService.updateMyProvider(
-      user.id,
-      updateProviderDto,
-    );
+    return this.providersService.updateMyProvider(user.id, updateProviderDto);
   }
 
   @Post('staff')
   @Roles('PROVIDER_OWNER')
   @ApiOperation({ summary: 'Add a staff member to my provider' })
   @ApiCreatedResponse({ description: 'Staff member added successfully.' })
-  @ApiBadRequestResponse({ description: 'Request validation failed or the target account is inactive.' })
+  @ApiBadRequestResponse({
+    description: 'Request validation failed or the target account is inactive.',
+  })
   @ApiUnauthorizedResponse({ description: 'Authentication is required.' })
-  @ApiForbiddenResponse({ description: 'Only provider owners can manage staff (REJECTED or SUSPENDED providers cannot add staff).' })
-  @ApiNotFoundResponse({ description: 'Provider profile or target user was not found.' })
-  @ApiConflictResponse({ description: 'The user is not eligible for staff assignment or is already associated with a provider.' })
+  @ApiForbiddenResponse({
+    description:
+      'Only provider owners can manage staff (REJECTED or SUSPENDED providers cannot add staff).',
+  })
+  @ApiNotFoundResponse({
+    description: 'Provider profile or target user was not found.',
+  })
+  @ApiConflictResponse({
+    description:
+      'The user is not eligible for staff assignment or is already associated with a provider.',
+  })
   addMyStaff(
     @CurrentUser() user: AuthenticatedUser,
     @Body() createProviderStaffDto: CreateProviderStaffDto,
@@ -158,7 +155,10 @@ export class ProvidersController {
   @ApiOperation({ summary: 'Get staff members for my provider' })
   @ApiOkResponse({ description: 'Provider staff returned successfully.' })
   @ApiUnauthorizedResponse({ description: 'Authentication is required.' })
-  @ApiForbiddenResponse({ description: 'Only provider owners can manage staff (REJECTED or SUSPENDED providers cannot add staff).' })
+  @ApiForbiddenResponse({
+    description:
+      'Only provider owners can manage staff (REJECTED or SUSPENDED providers cannot add staff).',
+  })
   @ApiNotFoundResponse({ description: 'Provider profile was not found.' })
   getMyStaff(@CurrentUser() user: AuthenticatedUser) {
     return this.providersService.getMyStaff(user.id);
@@ -167,11 +167,20 @@ export class ProvidersController {
   @Get('staff/:id')
   @Roles('PROVIDER_OWNER')
   @ApiOperation({ summary: 'Get one staff member for my provider' })
-  @ApiOkResponse({ description: 'Provider staff record returned successfully.' })
-  @ApiBadRequestResponse({ description: 'Staff ID is not a valid positive integer.' })
+  @ApiOkResponse({
+    description: 'Provider staff record returned successfully.',
+  })
+  @ApiBadRequestResponse({
+    description: 'Staff ID is not a valid positive integer.',
+  })
   @ApiUnauthorizedResponse({ description: 'Authentication is required.' })
-  @ApiForbiddenResponse({ description: 'Only provider owners can access staff records. A staff record of another provider returns 404.' })
-  @ApiNotFoundResponse({ description: 'Provider profile or staff record was not found.' })
+  @ApiForbiddenResponse({
+    description:
+      'Only provider owners can access staff records. A staff record of another provider returns 404.',
+  })
+  @ApiNotFoundResponse({
+    description: 'Provider profile or staff record was not found.',
+  })
   getMyStaffById(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id', ParseBigIntIdPipe) staffId: string,
@@ -183,11 +192,21 @@ export class ProvidersController {
   @Roles('PROVIDER_OWNER')
   @ApiOperation({ summary: 'Update one staff member for my provider' })
   @ApiOkResponse({ description: 'Provider staff record updated successfully.' })
-  @ApiBadRequestResponse({ description: 'Request validation failed or the user account is inactive.' })
+  @ApiBadRequestResponse({
+    description: 'Request validation failed or the user account is inactive.',
+  })
   @ApiUnauthorizedResponse({ description: 'Authentication is required.' })
-  @ApiForbiddenResponse({ description: 'Only provider owners can update staff records; REJECTED or SUSPENDED providers cannot. A staff record of another provider returns 404.' })
-  @ApiNotFoundResponse({ description: 'Provider profile, staff record, or user account was not found.' })
-  @ApiConflictResponse({ description: 'The underlying user account has an incompatible role.' })
+  @ApiForbiddenResponse({
+    description:
+      'Only provider owners can update staff records; REJECTED or SUSPENDED providers cannot. A staff record of another provider returns 404.',
+  })
+  @ApiNotFoundResponse({
+    description:
+      'Provider profile, staff record, or user account was not found.',
+  })
+  @ApiConflictResponse({
+    description: 'The underlying user account has an incompatible role.',
+  })
   updateMyStaff(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id', ParseBigIntIdPipe) staffId: string,
@@ -204,18 +223,28 @@ export class ProvidersController {
   @Roles('PROVIDER_OWNER')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Deactivate one staff member for my provider' })
-  @ApiNoContentResponse({ description: 'Provider staff record deactivated successfully.' })
-  @ApiBadRequestResponse({ description: 'Staff ID is not a valid positive integer.' })
+  @ApiNoContentResponse({
+    description: 'Provider staff record deactivated successfully.',
+  })
+  @ApiBadRequestResponse({
+    description: 'Staff ID is not a valid positive integer.',
+  })
   @ApiUnauthorizedResponse({ description: 'Authentication is required.' })
-  @ApiForbiddenResponse({ description: 'Only provider owners can deactivate staff records; REJECTED or SUSPENDED providers cannot. A staff record of another provider returns 404.' })
-  @ApiNotFoundResponse({ description: 'Provider profile, staff record, or user account was not found.' })
+  @ApiForbiddenResponse({
+    description:
+      'Only provider owners can deactivate staff records; REJECTED or SUSPENDED providers cannot. A staff record of another provider returns 404.',
+  })
+  @ApiNotFoundResponse({
+    description:
+      'Provider profile, staff record, or user account was not found.',
+  })
   async deactivateMyStaff(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id', ParseBigIntIdPipe) staffId: string,
   ): Promise<void> {
     await this.providersService.deactivateMyStaff(user.id, staffId);
   }
-    @Post('working-hours')
+  @Post('working-hours')
   @Roles('PROVIDER_OWNER')
   @ApiOperation({
     summary: 'Create a working-hour entry for my provider',
@@ -258,8 +287,7 @@ export class ProvidersController {
     summary: 'Get working hours for my provider',
   })
   @ApiOkResponse({
-    description:
-      'Provider working hours returned successfully.',
+    description: 'Provider working hours returned successfully.',
   })
   @ApiUnauthorizedResponse({
     description: 'Authentication is required.',
@@ -271,12 +299,8 @@ export class ProvidersController {
   @ApiNotFoundResponse({
     description: 'Provider profile was not found.',
   })
-  getMyWorkingHours(
-    @CurrentUser() user: AuthenticatedUser,
-  ) {
-    return this.providersService.getMyWorkingHours(
-      user.id,
-    );
+  getMyWorkingHours(@CurrentUser() user: AuthenticatedUser) {
+    return this.providersService.getMyWorkingHours(user.id);
   }
 
   @Patch('working-hours/:id')
@@ -285,8 +309,7 @@ export class ProvidersController {
     summary: 'Update one working-hour entry for my provider',
   })
   @ApiOkResponse({
-    description:
-      'Working-hour entry updated successfully.',
+    description: 'Working-hour entry updated successfully.',
   })
   @ApiBadRequestResponse({
     description:
@@ -300,8 +323,7 @@ export class ProvidersController {
       'Only provider owners can update working hours; REJECTED or SUSPENDED providers cannot. An entry of another provider returns 404.',
   })
   @ApiNotFoundResponse({
-    description:
-      'Provider profile or working-hour entry was not found.',
+    description: 'Provider profile or working-hour entry was not found.',
   })
   @ApiConflictResponse({
     description:
@@ -328,12 +350,10 @@ export class ProvidersController {
     summary: 'Deactivate one working-hour entry for my provider',
   })
   @ApiNoContentResponse({
-    description:
-      'Working-hour entry deactivated successfully.',
+    description: 'Working-hour entry deactivated successfully.',
   })
   @ApiBadRequestResponse({
-    description:
-      'Working-hour ID is not a valid positive integer.',
+    description: 'Working-hour ID is not a valid positive integer.',
   })
   @ApiUnauthorizedResponse({
     description: 'Authentication is required.',
@@ -343,8 +363,7 @@ export class ProvidersController {
       'Only provider owners can deactivate working hours; REJECTED or SUSPENDED providers cannot. An entry of another provider returns 404.',
   })
   @ApiNotFoundResponse({
-    description:
-      'Provider profile or working-hour entry was not found.',
+    description: 'Provider profile or working-hour entry was not found.',
   })
   @ApiConflictResponse({
     description:
@@ -355,9 +374,6 @@ export class ProvidersController {
     @Param('id', ParseBigIntIdPipe)
     workingHourId: string,
   ): Promise<void> {
-    await this.providersService.deactivateMyWorkingHour(
-      user.id,
-      workingHourId,
-    );
+    await this.providersService.deactivateMyWorkingHour(user.id, workingHourId);
   }
 }

@@ -7,7 +7,8 @@ import { isDeployedEnvironment } from '../../config/deployment-environment';
  * Any inconsistency throws, so the application refuses to start instead of
  * silently running without protection.
  */
-export const TURNSTILE_SITEVERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
+export const TURNSTILE_SITEVERIFY_URL =
+  'https://challenges.cloudflare.com/turnstile/v0/siteverify';
 
 /** Cloudflare's published dummy secrets (always pass / always fail / token already spent). */
 export const TURNSTILE_DUMMY_SECRETS = [
@@ -27,7 +28,8 @@ export const TURNSTILE_ACTIONS = {
   resetPassword: 'reset_password',
 } as const;
 
-export type TurnstileAction = (typeof TURNSTILE_ACTIONS)[keyof typeof TURNSTILE_ACTIONS];
+export type TurnstileAction =
+  (typeof TURNSTILE_ACTIONS)[keyof typeof TURNSTILE_ACTIONS];
 
 export const DEFAULT_TURNSTILE_TIMEOUT_MS = 3000;
 
@@ -44,7 +46,11 @@ export type TurnstileConfig =
       rejectTestingKeyResults: boolean;
     };
 
-function flag(value: string | undefined, fallback: boolean, name: string): boolean {
+function flag(
+  value: string | undefined,
+  fallback: boolean,
+  name: string,
+): boolean {
   if (value === undefined || value.trim() === '') return fallback;
   const v = value.trim().toLowerCase();
   if (['true', '1', 'yes'].includes(v)) return true;
@@ -54,20 +60,25 @@ function flag(value: string | undefined, fallback: boolean, name: string): boole
 
 export function loadTurnstileConfig(config: ConfigService): TurnstileConfig {
   // P3-BE11: staging is a deployed environment too (every fail-closed rule applies).
-  const nodeEnvName = config.get<string>('NODE_ENV')?.trim().toLowerCase() ?? '';
+  const nodeEnvName =
+    config.get<string>('NODE_ENV')?.trim().toLowerCase() ?? '';
   const production = isDeployedEnvironment(nodeEnvName);
   const rawMode = config.get<string>('TURNSTILE_MODE')?.trim().toLowerCase();
 
   if (rawMode === undefined || rawMode === '') {
     if (production) {
-      throw new Error(`TURNSTILE_MODE must be set to "enforce" when NODE_ENV=${nodeEnvName}`);
+      throw new Error(
+        `TURNSTILE_MODE must be set to "enforce" when NODE_ENV=${nodeEnvName}`,
+      );
     }
     return { mode: 'disabled', reason: 'unset' };
   }
 
   if (rawMode === 'disabled') {
     if (production) {
-      throw new Error(`TURNSTILE_MODE=disabled is not allowed when NODE_ENV=${nodeEnvName}`);
+      throw new Error(
+        `TURNSTILE_MODE=disabled is not allowed when NODE_ENV=${nodeEnvName}`,
+      );
     }
     return { mode: 'disabled', reason: 'explicit' };
   }
@@ -78,10 +89,17 @@ export function loadTurnstileConfig(config: ConfigService): TurnstileConfig {
 
   const secret = config.get<string>('TURNSTILE_SECRET_KEY')?.trim();
   if (!secret) {
-    throw new Error('TURNSTILE_SECRET_KEY is required when TURNSTILE_MODE=enforce');
+    throw new Error(
+      'TURNSTILE_SECRET_KEY is required when TURNSTILE_MODE=enforce',
+    );
   }
-  if (production && (TURNSTILE_DUMMY_SECRETS as readonly string[]).includes(secret)) {
-    throw new Error(`TURNSTILE_SECRET_KEY is a Cloudflare test secret, which is not allowed when NODE_ENV=${nodeEnvName}`);
+  if (
+    production &&
+    (TURNSTILE_DUMMY_SECRETS as readonly string[]).includes(secret)
+  ) {
+    throw new Error(
+      `TURNSTILE_SECRET_KEY is a Cloudflare test secret, which is not allowed when NODE_ENV=${nodeEnvName}`,
+    );
   }
 
   const expectedHostnames = new Set(
@@ -91,30 +109,46 @@ export function loadTurnstileConfig(config: ConfigService): TurnstileConfig {
       .filter(Boolean),
   );
   if (expectedHostnames.size === 0) {
-    throw new Error('TURNSTILE_EXPECTED_HOSTNAMES (comma-separated frontend hostnames) is required when TURNSTILE_MODE=enforce');
+    throw new Error(
+      'TURNSTILE_EXPECTED_HOSTNAMES (comma-separated frontend hostnames) is required when TURNSTILE_MODE=enforce',
+    );
   }
   for (const host of expectedHostnames) {
     if (!/^[a-z0-9.-]+$/.test(host)) {
-      throw new Error('TURNSTILE_EXPECTED_HOSTNAMES must contain bare hostnames (no scheme, port or path)');
+      throw new Error(
+        'TURNSTILE_EXPECTED_HOSTNAMES must contain bare hostnames (no scheme, port or path)',
+      );
     }
   }
 
-  const checkAction = flag(config.get<string>('TURNSTILE_CHECK_ACTION'), true, 'TURNSTILE_CHECK_ACTION');
+  const checkAction = flag(
+    config.get<string>('TURNSTILE_CHECK_ACTION'),
+    true,
+    'TURNSTILE_CHECK_ACTION',
+  );
   if (production && !checkAction) {
-    throw new Error(`TURNSTILE_CHECK_ACTION=false is not allowed when NODE_ENV=${nodeEnvName}`);
+    throw new Error(
+      `TURNSTILE_CHECK_ACTION=false is not allowed when NODE_ENV=${nodeEnvName}`,
+    );
   }
 
   const urlOverride = config.get<string>('TURNSTILE_SITEVERIFY_URL')?.trim();
   if (urlOverride && production) {
-    throw new Error(`TURNSTILE_SITEVERIFY_URL cannot be overridden when NODE_ENV=${nodeEnvName}`);
+    throw new Error(
+      `TURNSTILE_SITEVERIFY_URL cannot be overridden when NODE_ENV=${nodeEnvName}`,
+    );
   }
   if (urlOverride && !/^https?:\/\/[^/\s]+\/\S*$/.test(urlOverride)) {
     throw new Error('TURNSTILE_SITEVERIFY_URL must be an absolute http(s) URL');
   }
 
-  const timeoutMs = Number(config.get<string>('TURNSTILE_TIMEOUT_MS') ?? DEFAULT_TURNSTILE_TIMEOUT_MS);
+  const timeoutMs = Number(
+    config.get<string>('TURNSTILE_TIMEOUT_MS') ?? DEFAULT_TURNSTILE_TIMEOUT_MS,
+  );
   if (!Number.isInteger(timeoutMs) || timeoutMs < 500 || timeoutMs > 10_000) {
-    throw new Error('TURNSTILE_TIMEOUT_MS must be an integer between 500 and 10000');
+    throw new Error(
+      'TURNSTILE_TIMEOUT_MS must be an integer between 500 and 10000',
+    );
   }
 
   return {

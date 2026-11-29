@@ -10,12 +10,27 @@ import {
 } from '../../common/utils/public-search.util';
 import { toNumberIfNumericString } from '../../common/utils/strict-input.util';
 
-export const PROVIDER_REVIEW_VISIBILITY_FILTERS = ['all', 'visible', 'hidden'] as const;
-export const PROVIDER_REVIEW_RESPONDED_FILTERS = ['all', 'responded', 'unresponded'] as const;
-export const PROVIDER_REVIEW_SORTS = ['newest', 'oldest', 'rating_desc', 'rating_asc'] as const;
+export const PROVIDER_REVIEW_VISIBILITY_FILTERS = [
+  'all',
+  'visible',
+  'hidden',
+] as const;
+export const PROVIDER_REVIEW_RESPONDED_FILTERS = [
+  'all',
+  'responded',
+  'unresponded',
+] as const;
+export const PROVIDER_REVIEW_SORTS = [
+  'newest',
+  'oldest',
+  'rating_desc',
+  'rating_asc',
+] as const;
 
-export type ProviderReviewVisibilityFilter = (typeof PROVIDER_REVIEW_VISIBILITY_FILTERS)[number];
-export type ProviderReviewRespondedFilter = (typeof PROVIDER_REVIEW_RESPONDED_FILTERS)[number];
+export type ProviderReviewVisibilityFilter =
+  (typeof PROVIDER_REVIEW_VISIBILITY_FILTERS)[number];
+export type ProviderReviewRespondedFilter =
+  (typeof PROVIDER_REVIEW_RESPONDED_FILTERS)[number];
 export type ProviderReviewSort = (typeof PROVIDER_REVIEW_SORTS)[number];
 
 /**
@@ -28,7 +43,12 @@ export type ProviderReviewSort = (typeof PROVIDER_REVIEW_SORTS)[number];
  * the order of that frozen set cannot change between pages.
  */
 export class ProviderReviewListQueryDto {
-  @ApiPropertyOptional({ default: 1, minimum: 1, maximum: SEARCH_MAX_PAGE, description: '1-based page number.' })
+  @ApiPropertyOptional({
+    default: 1,
+    minimum: 1,
+    maximum: SEARCH_MAX_PAGE,
+    description: '1-based page number.',
+  })
   @IsOptional()
   @Transform(({ value }) => toNumberIfNumericString(value))
   @IsInt()
@@ -36,7 +56,12 @@ export class ProviderReviewListQueryDto {
   @Max(SEARCH_MAX_PAGE)
   page: number = 1;
 
-  @ApiPropertyOptional({ default: SEARCH_DEFAULT_LIMIT, minimum: 1, maximum: SEARCH_MAX_LIMIT, description: 'Page size.' })
+  @ApiPropertyOptional({
+    default: SEARCH_DEFAULT_LIMIT,
+    minimum: 1,
+    maximum: SEARCH_MAX_LIMIT,
+    description: 'Page size.',
+  })
   @IsOptional()
   @Transform(({ value }) => toNumberIfNumericString(value))
   @IsInt()
@@ -61,7 +86,11 @@ export class ProviderReviewListQueryDto {
   })
   maxId?: string;
 
-  @ApiPropertyOptional({ minimum: 1, maximum: 5, description: 'Only reviews with exactly this rating.' })
+  @ApiPropertyOptional({
+    minimum: 1,
+    maximum: 5,
+    description: 'Only reviews with exactly this rating.',
+  })
   @IsOptional()
   @Transform(({ value }) => toNumberIfNumericString(value))
   @IsInt()
@@ -69,12 +98,20 @@ export class ProviderReviewListQueryDto {
   @Max(5)
   rating?: number;
 
-  @ApiPropertyOptional({ enum: PROVIDER_REVIEW_VISIBILITY_FILTERS, default: 'all', description: 'Moderation visibility filter.' })
+  @ApiPropertyOptional({
+    enum: PROVIDER_REVIEW_VISIBILITY_FILTERS,
+    default: 'all',
+    description: 'Moderation visibility filter.',
+  })
   @IsOptional()
   @IsIn(PROVIDER_REVIEW_VISIBILITY_FILTERS)
   visibility: ProviderReviewVisibilityFilter = 'all';
 
-  @ApiPropertyOptional({ enum: PROVIDER_REVIEW_RESPONDED_FILTERS, default: 'all', description: 'Provider-response filter.' })
+  @ApiPropertyOptional({
+    enum: PROVIDER_REVIEW_RESPONDED_FILTERS,
+    default: 'all',
+    description: 'Provider-response filter.',
+  })
   @IsOptional()
   @IsIn(PROVIDER_REVIEW_RESPONDED_FILTERS)
   responded: ProviderReviewRespondedFilter = 'all';

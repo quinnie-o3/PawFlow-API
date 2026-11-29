@@ -14,7 +14,10 @@ export class BackgroundTasks {
     const promise: Promise<void> = Promise.resolve()
       .then(task)
       .catch((error: unknown) => {
-        const reason = error instanceof Error ? `${error.name}: ${error.message}` : 'unknown error';
+        const reason =
+          error instanceof Error
+            ? `${error.name}: ${error.message}`
+            : 'unknown error';
         this.logger.error(`${label} failed (${reason})`);
       })
       .finally(() => {

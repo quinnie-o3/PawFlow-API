@@ -43,7 +43,9 @@ export class AdminServiceCategoriesController {
   @ApiOkResponse({ description: 'Service categories returned successfully.' })
   @ApiBadRequestResponse({ description: 'Status filter is invalid.' })
   @ApiUnauthorizedResponse({ description: 'Authentication is required.' })
-  @ApiForbiddenResponse({ description: 'Only administrators can access service categories.' })
+  @ApiForbiddenResponse({
+    description: 'Only administrators can access service categories.',
+  })
   getServiceCategories(@Query() query: AdminMasterDataQueryDto) {
     return this.adminMasterDataService.getServiceCategories(query);
   }
@@ -53,11 +55,11 @@ export class AdminServiceCategoriesController {
   @ApiOkResponse({ description: 'Service category returned successfully.' })
   @ApiBadRequestResponse({ description: 'Service category ID is invalid.' })
   @ApiUnauthorizedResponse({ description: 'Authentication is required.' })
-  @ApiForbiddenResponse({ description: 'Only administrators can access service categories.' })
+  @ApiForbiddenResponse({
+    description: 'Only administrators can access service categories.',
+  })
   @ApiNotFoundResponse({ description: 'Service category was not found.' })
-  getServiceCategoryById(
-    @Param('id', ParseBigIntIdPipe) categoryId: string,
-  ) {
+  getServiceCategoryById(@Param('id', ParseBigIntIdPipe) categoryId: string) {
     return this.adminMasterDataService.getServiceCategoryById(categoryId);
   }
 
@@ -66,7 +68,9 @@ export class AdminServiceCategoriesController {
   @ApiCreatedResponse({ description: 'Service category created successfully.' })
   @ApiBadRequestResponse({ description: 'Request data is invalid.' })
   @ApiUnauthorizedResponse({ description: 'Authentication is required.' })
-  @ApiForbiddenResponse({ description: 'Only administrators can create service categories.' })
+  @ApiForbiddenResponse({
+    description: 'Only administrators can create service categories.',
+  })
   @ApiConflictResponse({ description: 'Service category name already exists.' })
   createServiceCategory(
     @CurrentUser() admin: AuthenticatedUser,
@@ -78,9 +82,13 @@ export class AdminServiceCategoriesController {
   @Patch(':id')
   @ApiOperation({ summary: 'Update editable service category fields' })
   @ApiOkResponse({ description: 'Service category updated successfully.' })
-  @ApiBadRequestResponse({ description: 'Service category ID or request data is invalid.' })
+  @ApiBadRequestResponse({
+    description: 'Service category ID or request data is invalid.',
+  })
   @ApiUnauthorizedResponse({ description: 'Authentication is required.' })
-  @ApiForbiddenResponse({ description: 'Only administrators can update service categories.' })
+  @ApiForbiddenResponse({
+    description: 'Only administrators can update service categories.',
+  })
   @ApiNotFoundResponse({ description: 'Service category was not found.' })
   @ApiConflictResponse({ description: 'Service category name already exists.' })
   updateServiceCategory(
@@ -100,9 +108,13 @@ export class AdminServiceCategoriesController {
   @ApiOkResponse({ description: 'Service category activated successfully.' })
   @ApiBadRequestResponse({ description: 'Service category ID is invalid.' })
   @ApiUnauthorizedResponse({ description: 'Authentication is required.' })
-  @ApiForbiddenResponse({ description: 'Only administrators can activate service categories.' })
+  @ApiForbiddenResponse({
+    description: 'Only administrators can activate service categories.',
+  })
   @ApiNotFoundResponse({ description: 'Service category was not found.' })
-  @ApiConflictResponse({ description: 'Only INACTIVE service categories can be activated.' })
+  @ApiConflictResponse({
+    description: 'Only INACTIVE service categories can be activated.',
+  })
   activateServiceCategory(
     @CurrentUser() admin: AuthenticatedUser,
     @Param('id', ParseBigIntIdPipe) categoryId: string,
@@ -118,9 +130,13 @@ export class AdminServiceCategoriesController {
   @ApiOkResponse({ description: 'Service category deactivated successfully.' })
   @ApiBadRequestResponse({ description: 'Service category ID is invalid.' })
   @ApiUnauthorizedResponse({ description: 'Authentication is required.' })
-  @ApiForbiddenResponse({ description: 'Only administrators can deactivate service categories.' })
+  @ApiForbiddenResponse({
+    description: 'Only administrators can deactivate service categories.',
+  })
   @ApiNotFoundResponse({ description: 'Service category was not found.' })
-  @ApiConflictResponse({ description: 'Only ACTIVE service categories can be deactivated.' })
+  @ApiConflictResponse({
+    description: 'Only ACTIVE service categories can be deactivated.',
+  })
   deactivateServiceCategory(
     @CurrentUser() admin: AuthenticatedUser,
     @Param('id', ParseBigIntIdPipe) categoryId: string,

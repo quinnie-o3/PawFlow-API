@@ -47,7 +47,11 @@ export function bookingEntityFixture(
       createdAt,
       updatedAt,
       petType: { id: '1', name: 'Dog', status: 'ACTIVE', createdAt, updatedAt },
-      owner: { id: '20', passwordHash: '$2b$10$secret', email: 'a@example.com' },
+      owner: {
+        id: '20',
+        passwordHash: '$2b$10$secret',
+        email: 'a@example.com',
+      },
     },
     provider: {
       id: '3',
@@ -61,7 +65,11 @@ export function bookingEntityFixture(
       ratingCount: 2,
       createdAt,
       updatedAt,
-      owner: { id: '30', passwordHash: '$2b$10$owner', email: 'owner@example.com' },
+      owner: {
+        id: '30',
+        passwordHash: '$2b$10$owner',
+        email: 'owner@example.com',
+      },
     },
     service: {
       id: '5',
@@ -206,7 +214,9 @@ export const FORBIDDEN_BOOKING_RESPONSE_KEYS = [
 /** Every key path of a JSON value, e.g. `pet.petType.name`, `statusLogs[].id`. */
 export function jsonKeyPaths(value: unknown, prefix = ''): string[] {
   if (Array.isArray(value)) {
-    return [...new Set(value.flatMap((item) => jsonKeyPaths(item, `${prefix}[]`)))];
+    return [
+      ...new Set(value.flatMap((item) => jsonKeyPaths(item, `${prefix}[]`))),
+    ];
   }
 
   if (value !== null && typeof value === 'object') {

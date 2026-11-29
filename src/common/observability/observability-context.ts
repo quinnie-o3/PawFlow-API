@@ -39,7 +39,10 @@ interface ObservabilityStore {
 
 const storage = new AsyncLocalStorage<ObservabilityStore>();
 
-export function runWithRequestContext<T>(request: RequestContext, fn: () => T): T {
+export function runWithRequestContext<T>(
+  request: RequestContext,
+  fn: () => T,
+): T {
   return storage.run({ request }, fn);
 }
 
@@ -92,7 +95,11 @@ export function logEvent(
   const parent = storage.getStore();
   try {
     storage.run(
-      { request: request ?? parent?.request, job: parent?.job, event: { event, fields } },
+      {
+        request: request ?? parent?.request,
+        job: parent?.job,
+        event: { event, fields },
+      },
       () => {
         if (level === 'info') logger.log(message);
         else logger[level](message);

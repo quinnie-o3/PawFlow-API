@@ -3,16 +3,25 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { DataSource, QueryFailedError } from 'typeorm';
+import { DataSource } from 'typeorm';
 
+import { OwnershipService } from '../auth/authorization/ownership.service';
+import {
+  assertBookingManagedByProvider,
+  BOOKING_NOT_FOUND,
+  findLockedProviderBooking,
+} from '../bookings/booking-access';
 import { Booking } from '../bookings/entities/booking.entity';
-import { Provider } from '../providers/entities/provider.entity';
+import { toConflictIfUniqueViolation } from '../common/utils/db-errors';
 import { UpdatePaymentDto } from './dto/update-payment.dto';
 import { Payment } from './entities/payment.entity';
 
 @Injectable()
 export class PaymentsService {
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(
+    private readonly dataSource: DataSource,
+    private readonly ownershipService: OwnershipService,
+  ) {}
 
   async upsertProviderPayment(
     ownerUserId: string,
@@ -21,32 +30,19 @@ export class PaymentsService {
   ) {
     try {
       return await this.dataSource.transaction(async (manager) => {
-        const providersRepository = manager.getRepository(Provider);
-        const bookingsRepository = manager.getRepository(Booking);
         const paymentsRepository = manager.getRepository(Payment);
 
-        const provider = await providersRepository.findOne({
-          where: { ownerId: ownerUserId },
-        });
-
-        if (!provider) {
-          throw new NotFoundException('Provider profile not found');
-        }
-
-        const booking = await bookingsRepository
-          .createQueryBuilder('booking')
-          .setLock('pessimistic_write')
-          .where('booking.id = :bookingId', { bookingId })
-          .getOne();
-
-        if (!booking) {
-          throw new NotFoundException('Booking not found');
-        }
+        const provider = await this.ownershipService.getOwnedProvider(
+          ownerUserId,
+          manager,
+        );
 
         // Another provider's booking is indistinguishable from a missing one.
-        if (booking.providerId !== provider.id) {
-          throw new NotFoundException('Booking not found');
-        }
+        const booking = await findLockedProviderBooking(
+          manager,
+          bookingId,
+          provider.id,
+        );
 
         if (booking.status !== 'COMPLETED') {
           throw new ConflictException(
@@ -58,8 +54,7 @@ export class PaymentsService {
           where: { bookingId: booking.id },
         });
 
-        const paidAt =
-          dto.paymentStatus === 'PAID' ? new Date() : null;
+        const paidAt = dto.paymentStatus === 'PAID' ? new Date() : null;
 
         if (!payment) {
           payment = paymentsRepository.create({
@@ -82,57 +77,35 @@ export class PaymentsService {
 
         // A repeated PAID update must retain its original payment timestamp.
         payment.paidAt =
-          dto.paymentStatus === 'PAID' ? payment.paidAt ?? paidAt : null;
+          dto.paymentStatus === 'PAID' ? (payment.paidAt ?? paidAt) : null;
 
         return paymentsRepository.save(payment);
       });
     } catch (error) {
       // The booking row lock prevents normal endpoint races, but the database
       // UNIQUE constraint remains the final guard against duplicate records.
-      if (error instanceof QueryFailedError) {
-        const driverError = error.driverError as { code?: string };
-
-        if (driverError.code === '23505') {
-          throw new ConflictException(
-            'A payment record already exists for this booking',
-          );
-        }
-      }
-
-      throw error;
+      throw toConflictIfUniqueViolation(
+        error,
+        'A payment record already exists for this booking',
+      );
     }
   }
 
-  async getProviderPaymentByBookingId(
-    ownerUserId: string,
-    bookingId: string,
-  ) {
-    const providersRepository =
-      this.dataSource.getRepository(Provider);
-    const bookingsRepository =
-      this.dataSource.getRepository(Booking);
-    const paymentsRepository =
-      this.dataSource.getRepository(Payment);
+  async getProviderPaymentByBookingId(ownerUserId: string, bookingId: string) {
+    const bookingsRepository = this.dataSource.getRepository(Booking);
+    const paymentsRepository = this.dataSource.getRepository(Payment);
 
-    const provider = await providersRepository.findOne({
-      where: { ownerId: ownerUserId },
-    });
-
-    if (!provider) {
-      throw new NotFoundException('Provider profile not found');
-    }
+    const provider = await this.ownershipService.getOwnedProvider(ownerUserId);
 
     const booking = await bookingsRepository.findOne({
       where: { id: bookingId },
     });
 
     if (!booking) {
-      throw new NotFoundException('Booking not found');
+      throw new NotFoundException(BOOKING_NOT_FOUND);
     }
 
-    if (booking.providerId !== provider.id) {
-      throw new NotFoundException('Booking not found');
-    }
+    assertBookingManagedByProvider(booking, provider.id);
 
     const payment = await paymentsRepository.findOne({
       where: { bookingId: booking.id },
@@ -148,18 +121,9 @@ export class PaymentsService {
   }
 
   async getProviderPayments(ownerUserId: string) {
-    const providersRepository =
-      this.dataSource.getRepository(Provider);
-    const paymentsRepository =
-      this.dataSource.getRepository(Payment);
+    const paymentsRepository = this.dataSource.getRepository(Payment);
 
-    const provider = await providersRepository.findOne({
-      where: { ownerId: ownerUserId },
-    });
-
-    if (!provider) {
-      throw new NotFoundException('Provider profile not found');
-    }
+    const provider = await this.ownershipService.getOwnedProvider(ownerUserId);
 
     return paymentsRepository
       .createQueryBuilder('payment')

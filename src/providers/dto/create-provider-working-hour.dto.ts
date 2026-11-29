@@ -7,17 +7,13 @@ import {
   Max,
   Min,
 } from 'class-validator';
-import {
-  ApiProperty,
-  ApiPropertyOptional,
-} from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { toNumberIfNumericString } from '../../common/utils/strict-input.util';
 
 export class CreateProviderWorkingHourDto {
   @ApiProperty({
     example: 1,
-    description:
-      'Day of week. 0 = Sunday, 1 = Monday, ..., 6 = Saturday.',
+    description: 'Day of week. 0 = Sunday, 1 = Monday, ..., 6 = Saturday.',
     minimum: 0,
     maximum: 6,
   })
@@ -32,8 +28,7 @@ export class CreateProviderWorkingHourDto {
     description: 'Opening time in HH:mm 24-hour format.',
   })
   @Matches(/^([01]\d|2[0-3]):[0-5]\d$/, {
-    message:
-      'startTime must be a valid time in HH:mm format',
+    message: 'startTime must be a valid time in HH:mm format',
   })
   startTime!: string;
 
@@ -42,16 +37,14 @@ export class CreateProviderWorkingHourDto {
     description: 'Closing time in HH:mm 24-hour format.',
   })
   @Matches(/^([01]\d|2[0-3]):[0-5]\d$/, {
-    message:
-      'endTime must be a valid time in HH:mm format',
+    message: 'endTime must be a valid time in HH:mm format',
   })
   endTime!: string;
 
   @ApiPropertyOptional({
     example: true,
     default: true,
-    description:
-      'Whether this working-hour entry is currently active.',
+    description: 'Whether this working-hour entry is currently active.',
   })
   @IsOptional()
   @IsBoolean()

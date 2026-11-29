@@ -6,9 +6,7 @@ import {
   MinLength,
   ValidateIf,
 } from 'class-validator';
-import {
-  ApiPropertyOptional,
-} from '@nestjs/swagger';
+import { ApiPropertyOptional } from '@nestjs/swagger';
 
 export class UpdateUserProfileDto {
   @ApiPropertyOptional({
@@ -17,9 +15,7 @@ export class UpdateUserProfileDto {
     minLength: 2,
     maxLength: 150,
   })
-  @Transform(({ value }) =>
-    typeof value === 'string' ? value.trim() : value,
-  )
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   // full_name is NOT NULL: allow omitting it, but validate an explicit null.
   @ValidateIf((_object, value) => value !== undefined)
   @IsString()

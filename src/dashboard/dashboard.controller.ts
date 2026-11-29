@@ -1,8 +1,4 @@
-import {
-  Controller,
-  Get,
-  Query,
-} from '@nestjs/common';
+import { Controller, Get, Query } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiBearerAuth,
@@ -24,9 +20,7 @@ import { DashboardQueryDto } from './dto/dashboard-query.dto';
 @ApiBearerAuth('access-token')
 @Controller('dashboard')
 export class DashboardController {
-  constructor(
-    private readonly dashboardService: DashboardService,
-  ) {}
+  constructor(private readonly dashboardService: DashboardService) {}
 
   @Get('provider')
   @Roles('PROVIDER_OWNER')
@@ -39,15 +33,13 @@ export class DashboardController {
     description: 'Provider dashboard returned successfully.',
   })
   @ApiBadRequestResponse({
-    description:
-      'Reporting period is invalid or from is after to.',
+    description: 'Reporting period is invalid or from is after to.',
   })
   @ApiUnauthorizedResponse({
     description: 'Authentication is required.',
   })
   @ApiForbiddenResponse({
-    description:
-      'Only provider owners can access the provider dashboard.',
+    description: 'Only provider owners can access the provider dashboard.',
   })
   @ApiNotFoundResponse({
     description: 'Provider profile was not found.',
@@ -56,9 +48,6 @@ export class DashboardController {
     @CurrentUser() user: AuthenticatedUser,
     @Query() query: DashboardQueryDto,
   ) {
-    return this.dashboardService.getProviderDashboard(
-      user.id,
-      query,
-    );
+    return this.dashboardService.getProviderDashboard(user.id, query);
   }
 }

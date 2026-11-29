@@ -12,11 +12,7 @@ import { ServicesController } from './services.controller';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([
-      Service,
-      ServiceCategory,
-      Provider,
-    ]),
+    TypeOrmModule.forFeature([Service, ServiceCategory, Provider]),
     AuthModule,
   ],
   controllers: [

@@ -8,10 +8,12 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 
 import { OwnershipService } from '../auth/authorization/ownership.service';
+import { toConflictIfUniqueViolation } from '../common/utils/db-errors';
 import {
   buildPaginationMeta,
   toPageOffset,
 } from '../common/utils/public-search.util';
+import { andWherePublicCatalog } from '../common/utils/public-visibility.util';
 import { assertStartTimeBeforeEndTime } from '../common/utils/time-of-day.util';
 import { ProviderWorkingHour } from '../providers/entities/provider-working-hour.entity';
 import { Provider } from '../providers/entities/provider.entity';
@@ -57,20 +59,13 @@ export class AvailabilityService {
     now: Date = new Date(),
   ) {
     const clock = captureSchedulingClock(now);
-    const provider =
-      await this.ownershipService.getOwnedProvider(ownerUserId);
+    const provider = await this.ownershipService.getOwnedProvider(ownerUserId);
 
     assertProviderCanManageResources(provider);
 
-    await this.assertOwnedActiveService(
-      provider.id,
-      dto.serviceId,
-    );
+    await this.assertOwnedActiveService(provider.id, dto.serviceId);
 
-    this.assertValidTimeRange(
-      dto.startTime,
-      dto.endTime,
-    );
+    this.assertValidTimeRange(dto.startTime, dto.endTime);
 
     this.assertSlotNotStarted(dto, clock);
 
@@ -85,8 +80,7 @@ export class AvailabilityService {
           );
           await this.assertSlotWithinWorkingHours(manager, provider.id, dto);
 
-          const slotsRepository =
-            manager.getRepository(AvailabilitySlot);
+          const slotsRepository = manager.getRepository(AvailabilitySlot);
           const slot = slotsRepository.create({
             providerId: provider.id,
             serviceId: dto.serviceId,
@@ -102,24 +96,15 @@ export class AvailabilityService {
         },
       );
     } catch (error) {
-      if (
-        typeof error === 'object' &&
-        error !== null &&
-        'code' in error &&
-        error.code === '23505'
-      ) {
-        throw new ConflictException(
-          'An identical availability slot already exists',
-        );
-      }
-
-      throw error;
+      throw toConflictIfUniqueViolation(
+        error,
+        'An identical availability slot already exists',
+      );
     }
   }
 
   async getMySlots(ownerUserId: string) {
-    const provider =
-      await this.ownershipService.getOwnedProvider(ownerUserId);
+    const provider = await this.ownershipService.getOwnedProvider(ownerUserId);
 
     return this.availabilitySlotsRepository.find({
       where: {
@@ -135,30 +120,23 @@ export class AvailabilityService {
     });
   }
 
-  async getMySlotById(
-    ownerUserId: string,
-    slotId: string,
-  ) {
-    const provider =
-      await this.ownershipService.getOwnedProvider(ownerUserId);
+  async getMySlotById(ownerUserId: string, slotId: string) {
+    const provider = await this.ownershipService.getOwnedProvider(ownerUserId);
 
     // Scoped to the caller's provider: another provider's slot is
     // indistinguishable from a missing one (C-01).
-    const slot =
-      await this.availabilitySlotsRepository.findOne({
-        where: {
-          id: slotId,
-          providerId: provider.id,
-        },
-        relations: {
-          service: true,
-        },
-      });
+    const slot = await this.availabilitySlotsRepository.findOne({
+      where: {
+        id: slotId,
+        providerId: provider.id,
+      },
+      relations: {
+        service: true,
+      },
+    });
 
     if (!slot) {
-      throw new NotFoundException(
-        'Availability slot not found',
-      );
+      throw new NotFoundException('Availability slot not found');
     }
 
     return slot;
@@ -171,16 +149,14 @@ export class AvailabilityService {
     now: Date = new Date(),
   ) {
     const clock = captureSchedulingClock(now);
-    const provider =
-      await this.ownershipService.getOwnedProvider(ownerUserId);
+    const provider = await this.ownershipService.getOwnedProvider(ownerUserId);
 
     assertProviderCanManageResources(provider);
 
     try {
       return await this.availabilitySlotsRepository.manager.transaction(
         async (manager) => {
-          const slotsRepository =
-            manager.getRepository(AvailabilitySlot);
+          const slotsRepository = manager.getRepository(AvailabilitySlot);
 
           // Same row lock as booking reservation/cancellation, so capacity
           // checks see the latest bookedCount and cannot interleave with
@@ -202,8 +178,7 @@ export class AvailabilityService {
           // the service duration (P2-08A) and the provider's current
           // working hours (P2-06B). Lock order: slot -> service -> provider,
           // as in booking creation.
-          const reopening =
-            changes.status === 'OPEN' && slot.status !== 'OPEN';
+          const reopening = changes.status === 'OPEN' && slot.status !== 'OPEN';
           const scheduleChanged =
             changes.serviceId !== slot.serviceId ||
             changes.slotDate !== slot.slotDate ||
@@ -234,18 +209,10 @@ export class AvailabilityService {
         },
       );
     } catch (error) {
-      if (
-        typeof error === 'object' &&
-        error !== null &&
-        'code' in error &&
-        error.code === '23505'
-      ) {
-        throw new ConflictException(
-          'An identical availability slot already exists',
-        );
-      }
-
-      throw error;
+      throw toConflictIfUniqueViolation(
+        error,
+        'An identical availability slot already exists',
+      );
     }
   }
 
@@ -261,12 +228,7 @@ export class AvailabilityService {
   ): Promise<
     Pick<
       AvailabilitySlot,
-      | 'serviceId'
-      | 'slotDate'
-      | 'startTime'
-      | 'endTime'
-      | 'capacity'
-      | 'status'
+      'serviceId' | 'slotDate' | 'startTime' | 'endTime' | 'capacity' | 'status'
     >
   > {
     const scheduleChanged =
@@ -279,50 +241,33 @@ export class AvailabilityService {
      * Once bookings exist, changing the service/date/time would
      * alter the meaning of an already-booked appointment.
      */
-    if (
-      slot.bookedCount > 0 &&
-      scheduleChanged
-    ) {
+    if (slot.bookedCount > 0 && scheduleChanged) {
       throw new ConflictException(
         'Cannot change service, date, or time of a slot that already has bookings',
       );
     }
 
-    const nextServiceId =
-      dto.serviceId ?? slot.serviceId;
+    const nextServiceId = dto.serviceId ?? slot.serviceId;
 
-    const nextSlotDate =
-      dto.slotDate ?? slot.slotDate;
+    const nextSlotDate = dto.slotDate ?? slot.slotDate;
 
-    const nextStartTime =
-      dto.startTime ?? slot.startTime;
+    const nextStartTime = dto.startTime ?? slot.startTime;
 
-    const nextEndTime =
-      dto.endTime ?? slot.endTime;
+    const nextEndTime = dto.endTime ?? slot.endTime;
 
-    const nextCapacity =
-      dto.capacity ?? slot.capacity;
+    const nextCapacity = dto.capacity ?? slot.capacity;
 
     if (dto.serviceId !== undefined) {
-      await this.assertOwnedActiveService(
-        providerId,
-        nextServiceId,
-      );
+      await this.assertOwnedActiveService(providerId, nextServiceId);
     }
 
-    this.assertValidTimeRange(
-      nextStartTime,
-      nextEndTime,
-    );
+    this.assertValidTimeRange(nextStartTime, nextEndTime);
 
     const nextStatus = dto.status ?? slot.status;
 
     // Moving a slot, or reopening one, must produce a slot that has not
     // started (P2-08A). Closing or cancelling a past slot stays allowed.
-    if (
-      scheduleChanged ||
-      (nextStatus === 'OPEN' && slot.status !== 'OPEN')
-    ) {
+    if (scheduleChanged || (nextStatus === 'OPEN' && slot.status !== 'OPEN')) {
       this.assertSlotNotStarted(
         {
           slotDate: nextSlotDate,
@@ -333,9 +278,7 @@ export class AvailabilityService {
     }
 
     if (nextCapacity < slot.bookedCount) {
-      throw new ConflictException(
-        'capacity cannot be lower than bookedCount',
-      );
+      throw new ConflictException('capacity cannot be lower than bookedCount');
     }
 
     return {
@@ -348,19 +291,14 @@ export class AvailabilityService {
     };
   }
 
-  async deactivateMySlot(
-    ownerUserId: string,
-    slotId: string,
-  ): Promise<void> {
-    const provider =
-      await this.ownershipService.getOwnedProvider(ownerUserId);
+  async deactivateMySlot(ownerUserId: string, slotId: string): Promise<void> {
+    const provider = await this.ownershipService.getOwnedProvider(ownerUserId);
 
     assertProviderCanManageResources(provider);
 
     await this.availabilitySlotsRepository.manager.transaction(
       async (manager) => {
-        const slotsRepository =
-          manager.getRepository(AvailabilitySlot);
+        const slotsRepository = manager.getRepository(AvailabilitySlot);
         const slot = await this.findLockedSlot(
           slotsRepository,
           slotId,
@@ -369,10 +307,7 @@ export class AvailabilityService {
 
         // Soft deactivate. Never delete booking-related slot history.
         // Only status is written so a concurrent bookedCount is preserved.
-        await slotsRepository.update(
-          { id: slot.id },
-          { status: 'CANCELLED' },
-        );
+        await slotsRepository.update({ id: slot.id }, { status: 'CANCELLED' });
       },
     );
   }
@@ -398,9 +333,7 @@ export class AvailabilityService {
     });
 
     if (!service) {
-      throw new NotFoundException(
-        'Service not found',
-      );
+      throw new NotFoundException('Service not found');
     }
 
     if (!slotCoversServiceDuration(schedule, service.durationMinutes)) {
@@ -459,32 +392,26 @@ export class AvailabilityService {
       .getOne();
 
     if (!slot) {
-      throw new NotFoundException(
-        'Availability slot not found',
-      );
+      throw new NotFoundException('Availability slot not found');
     }
 
     return slot;
   }
-
 
   private async assertOwnedActiveService(
     providerId: string,
     serviceId: string,
   ): Promise<Service> {
     // Another provider's service is indistinguishable from a missing one.
-    const service =
-      await this.servicesRepository.findOne({
-        where: {
-          id: serviceId,
-          providerId,
-        },
-      });
+    const service = await this.servicesRepository.findOne({
+      where: {
+        id: serviceId,
+        providerId,
+      },
+    });
 
     if (!service) {
-      throw new NotFoundException(
-        'Service not found',
-      );
+      throw new NotFoundException('Service not found');
     }
 
     if (service.status !== 'ACTIVE') {
@@ -496,10 +423,7 @@ export class AvailabilityService {
     return service;
   }
 
-  private assertValidTimeRange(
-    startTime: string,
-    endTime: string,
-  ): void {
+  private assertValidTimeRange(startTime: string, endTime: string): void {
     // Request values use HH:mm while persisted TIME values use HH:mm:ss,
     // so the range must be compared chronologically, not as strings.
     assertStartTimeBeforeEndTime(startTime, endTime);
@@ -516,9 +440,7 @@ export class AvailabilityService {
     clock: SchedulingClock,
   ): void {
     if (schedule.slotDate < clock.today) {
-      throw new BadRequestException(
-        'slotDate cannot be in the past',
-      );
+      throw new BadRequestException('slotDate cannot be in the past');
     }
 
     if (hasSlotStarted(schedule, clock)) {
@@ -526,29 +448,27 @@ export class AvailabilityService {
     }
   }
   async getPublicSlots(now: Date = new Date()) {
-  return this.createBookableSlotQuery(now)
-    .orderBy('slot.slotDate', 'ASC')
-    .addOrderBy('slot.startTime', 'ASC')
-    .addOrderBy('slot.id', 'ASC')
-    .getMany()
-    .then((slots) => slots.map((slot) => this.toPublicSlotResponse(slot)));
-}
-
-async getPublicSlotById(slotId: string, now: Date = new Date()) {
-  const slot = await this.createBookableSlotQuery(now)
-    .andWhere('slot.id = :slotId', {
-      slotId,
-    })
-    .getOne();
-
-  if (!slot) {
-    throw new NotFoundException(
-      'Available public slot not found',
-    );
+    return this.createBookableSlotQuery(now)
+      .orderBy('slot.slotDate', 'ASC')
+      .addOrderBy('slot.startTime', 'ASC')
+      .addOrderBy('slot.id', 'ASC')
+      .getMany()
+      .then((slots) => slots.map((slot) => this.toPublicSlotResponse(slot)));
   }
 
-  return this.toPublicSlotResponse(slot);
-}
+  async getPublicSlotById(slotId: string, now: Date = new Date()) {
+    const slot = await this.createBookableSlotQuery(now)
+      .andWhere('slot.id = :slotId', {
+        slotId,
+      })
+      .getOne();
+
+    if (!slot) {
+      throw new NotFoundException('Available public slot not found');
+    }
+
+    return this.toPublicSlotResponse(slot);
+  }
 
   /**
    * Public, paginated slot search (`GET /availability/public/search`).
@@ -621,83 +541,80 @@ async getPublicSlotById(slotId: string, now: Date = new Date()) {
     };
   }
 
-/**
- * Slots that booking creation would currently accept (P2-06B), shared by the
- * public list, detail and search:
- * - OPEN with remaining capacity;
- * - APPROVED provider, ACTIVE service and ACTIVE category;
- * - start instant strictly after `now` (server local time, millisecond
- *   precision), the same rule as `hasSlotStarted`;
- * - entirely inside one active working interval of the slot's weekday,
- *   the same rule as `slotFitsWorkingHours`;
- * - at least as long as its service, the same rule as
- *   `slotCoversServiceDuration` (P2-08A).
- */
-private createBookableSlotQuery(now: Date) {
-  const clock = captureSchedulingClock(now);
+  /**
+   * Slots that booking creation would currently accept (P2-06B), shared by the
+   * public list, detail and search:
+   * - OPEN with remaining capacity;
+   * - APPROVED provider, ACTIVE service and ACTIVE category;
+   * - start instant strictly after `now` (server local time, millisecond
+   *   precision), the same rule as `hasSlotStarted`;
+   * - entirely inside one active working interval of the slot's weekday,
+   *   the same rule as `slotFitsWorkingHours`;
+   * - at least as long as its service, the same rule as
+   *   `slotCoversServiceDuration` (P2-08A).
+   */
+  private createBookableSlotQuery(now: Date) {
+    const clock = captureSchedulingClock(now);
 
-  return this.availabilitySlotsRepository
-    .createQueryBuilder('slot')
-    .innerJoinAndSelect('slot.provider', 'provider')
-    .innerJoinAndSelect('slot.service', 'service')
-    .innerJoinAndSelect('service.category', 'category')
-    .where('slot.status = :slotStatus', {
-      slotStatus: 'OPEN',
-    })
-    .andWhere('slot.bookedCount < slot.capacity')
-    .andWhere(SLOT_NOT_STARTED_SQL, {
-      today: clock.today,
-      currentTime: clock.timeOfDay,
-    })
-    .andWhere('provider.approvalStatus = :approvalStatus', {
-      approvalStatus: 'APPROVED',
-    })
-    .andWhere('service.status = :serviceStatus', {
-      serviceStatus: 'ACTIVE',
-    })
-    .andWhere('category.status = :categoryStatus', {
-      categoryStatus: 'ACTIVE',
-    })
-    .andWhere(SLOT_WITHIN_WORKING_HOURS_SQL)
-    .andWhere(SLOT_COVERS_SERVICE_DURATION_SQL);
-}
+    const builder = this.availabilitySlotsRepository
+      .createQueryBuilder('slot')
+      .innerJoinAndSelect('slot.provider', 'provider')
+      .innerJoinAndSelect('slot.service', 'service')
+      .innerJoinAndSelect('service.category', 'category')
+      .where('slot.status = :slotStatus', {
+        slotStatus: 'OPEN',
+      })
+      .andWhere('slot.bookedCount < slot.capacity')
+      .andWhere(SLOT_NOT_STARTED_SQL, {
+        today: clock.today,
+        currentTime: clock.timeOfDay,
+      });
 
-/**
- * Explicit public projection for slot discovery, shared by list and detail.
- *
- * Exposes scheduling, capacity, catalogue data and the provider's public
- * business profile. Internal fields such as `provider.ownerId`,
- * `provider.approvalStatus`, foreign keys, statuses and audit timestamps are
- * omitted, as is `provider.phone` pending a public contact-data policy.
- */
-private toPublicSlotResponse(slot: AvailabilitySlot) {
-  return {
-    id: slot.id,
-    slotDate: slot.slotDate,
-    startTime: slot.startTime,
-    endTime: slot.endTime,
-    capacity: slot.capacity,
-    bookedCount: slot.bookedCount,
-    service: {
-      id: slot.service.id,
-      name: slot.service.name,
-      description: slot.service.description,
-      price: slot.service.price,
-      durationMinutes: slot.service.durationMinutes,
-      category: {
-        id: slot.service.category.id,
-        name: slot.service.category.name,
-        description: slot.service.category.description,
+    return andWherePublicCatalog(builder, {
+      service: 'service',
+      provider: 'provider',
+      category: 'category',
+    })
+      .andWhere(SLOT_WITHIN_WORKING_HOURS_SQL)
+      .andWhere(SLOT_COVERS_SERVICE_DURATION_SQL);
+  }
+
+  /**
+   * Explicit public projection for slot discovery, shared by list and detail.
+   *
+   * Exposes scheduling, capacity, catalogue data and the provider's public
+   * business profile. Internal fields such as `provider.ownerId`,
+   * `provider.approvalStatus`, foreign keys, statuses and audit timestamps are
+   * omitted, as is `provider.phone` pending a public contact-data policy.
+   */
+  private toPublicSlotResponse(slot: AvailabilitySlot) {
+    return {
+      id: slot.id,
+      slotDate: slot.slotDate,
+      startTime: slot.startTime,
+      endTime: slot.endTime,
+      capacity: slot.capacity,
+      bookedCount: slot.bookedCount,
+      service: {
+        id: slot.service.id,
+        name: slot.service.name,
+        description: slot.service.description,
+        price: slot.service.price,
+        durationMinutes: slot.service.durationMinutes,
+        category: {
+          id: slot.service.category.id,
+          name: slot.service.category.name,
+          description: slot.service.category.description,
+        },
       },
-    },
-    provider: {
-      id: slot.provider.id,
-      businessName: slot.provider.businessName,
-      address: slot.provider.address,
-      description: slot.provider.description,
-      ratingAvg: slot.provider.ratingAvg,
-      ratingCount: slot.provider.ratingCount,
-    },
-  };
-}
+      provider: {
+        id: slot.provider.id,
+        businessName: slot.provider.businessName,
+        address: slot.provider.address,
+        description: slot.provider.description,
+        ratingAvg: slot.provider.ratingAvg,
+        ratingCount: slot.provider.ratingCount,
+      },
+    };
+  }
 }

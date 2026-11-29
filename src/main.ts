@@ -15,7 +15,10 @@ import {
   StructuredLogger,
 } from './common/observability/structured-logger';
 import { GLOBAL_VALIDATION_PIPE_OPTIONS } from './common/pipes/validation-pipe.options';
-import { corsOptions, securityHeadersMiddleware } from './common/security/http-security';
+import {
+  corsOptions,
+  securityHeadersMiddleware,
+} from './common/security/http-security';
 import { parseTrustProxy } from './common/utils/trust-proxy';
 import { loadReleaseConfig } from './config/deployment-environment';
 
@@ -54,7 +57,9 @@ async function bootstrap() {
 
   // P3-BE11: security headers on every response (HSTS only on requests that
   // are HTTPS according to the trusted-proxy policy below).
-  app.use(securityHeadersMiddleware({ hstsMaxAgeSeconds: release.hstsMaxAgeSeconds }));
+  app.use(
+    securityHeadersMiddleware({ hstsMaxAgeSeconds: release.hstsMaxAgeSeconds }),
+  );
 
   const configService = app.get(ConfigService);
 
@@ -64,8 +69,12 @@ async function bootstrap() {
   // cannot spoof either. Required explicitly in staging/production (P3-BE11).
   const trustProxy = parseTrustProxy(configService.get<string>('TRUST_PROXY'));
   app.set('trust proxy', trustProxy);
-  logger.log(`Trust proxy: ${trustProxy === false ? 'off (X-Forwarded-For ignored)' : JSON.stringify(trustProxy)}`);
-  logger.log(`Environment ${release.nodeEnv}: CORS origins ${release.corsOrigins.length}, Swagger ${release.swaggerEnabled ? 'on' : 'off'}, HSTS ${release.hstsMaxAgeSeconds > 0 ? 'on (HTTPS requests)' : 'off'}, DB TLS ${release.dbSsl}, schema check ${release.migrationsCheck}`);
+  logger.log(
+    `Trust proxy: ${trustProxy === false ? 'off (X-Forwarded-For ignored)' : JSON.stringify(trustProxy)}`,
+  );
+  logger.log(
+    `Environment ${release.nodeEnv}: CORS origins ${release.corsOrigins.length}, Swagger ${release.swaggerEnabled ? 'on' : 'off'}, HSTS ${release.hstsMaxAgeSeconds > 0 ? 'on (HTTPS requests)' : 'off'}, DB TLS ${release.dbSsl}, schema check ${release.migrationsCheck}`,
+  );
 
   // All application endpoints will start with /api.
   // Example:
@@ -76,7 +85,13 @@ async function bootstrap() {
   // P3-BE11: exact-origin CORS allowlist (CORS_ORIGINS; FRONTEND_URL or the
   // local defaults outside staging/production). Exposes the booking replay
   // marker, the correlation ID and Retry-After to the browser.
-  app.enableCors(corsOptions(release.corsOrigins, [IDEMPOTENT_REPLAYED_HEADER, REQUEST_ID_HEADER, 'Retry-After']));
+  app.enableCors(
+    corsOptions(release.corsOrigins, [
+      IDEMPOTENT_REPLAYED_HEADER,
+      REQUEST_ID_HEADER,
+      'Retry-After',
+    ]),
+  );
 
   // Global validation for incoming request DTOs.
   app.useGlobalPipes(new ValidationPipe(GLOBAL_VALIDATION_PIPE_OPTIONS));
@@ -107,13 +122,20 @@ async function bootstrap() {
 
   logger.log(`PawFlow API is running on http://localhost:${port}/api`);
   if (release.swaggerEnabled) {
-    logger.log(`Swagger documentation is available at http://localhost:${port}/api/docs`);
+    logger.log(
+      `Swagger documentation is available at http://localhost:${port}/api/docs`,
+    );
   }
 }
 
 bootstrap().catch((error: unknown) => {
   // Sanitized refusal: configuration errors name variables and rules, never values.
-  const message = sanitizeLogText(error instanceof Error ? error.message : 'startup failed', 2000);
-  process.stderr.write(`${JSON.stringify({ timestamp: new Date().toISOString(), level: 'fatal', event: 'app.startup_refused', message })}\n`);
+  const message = sanitizeLogText(
+    error instanceof Error ? error.message : 'startup failed',
+    2000,
+  );
+  process.stderr.write(
+    `${JSON.stringify({ timestamp: new Date().toISOString(), level: 'fatal', event: 'app.startup_refused', message })}\n`,
+  );
   process.exit(1);
 });

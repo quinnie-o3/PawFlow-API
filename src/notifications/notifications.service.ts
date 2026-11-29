@@ -1,7 +1,11 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { DataSource, type EntityManager } from 'typeorm';
 
-import { buildPaginationMeta, type PaginatedResult, toPageOffset } from '../common/utils/public-search.util';
+import {
+  buildPaginationMeta,
+  type PaginatedResult,
+  toPageOffset,
+} from '../common/utils/public-search.util';
 import {
   type CreateNotificationInput,
   normalizeNotificationInput,
@@ -65,7 +69,8 @@ interface NotificationRow {
   created_at: Date;
 }
 
-const COLUMNS = 'id::text AS id, type, title, body, payload, target_type, target_id::text AS target_id, read_at, created_at';
+const COLUMNS =
+  'id::text AS id, type, title, body, payload, target_type, target_id::text AS target_id, read_at, created_at';
 export const NOTIFICATION_NOT_FOUND = 'Notification not found';
 
 function toView(row: NotificationRow): NotificationView {
@@ -75,7 +80,10 @@ function toView(row: NotificationRow): NotificationView {
     title: row.title,
     body: row.body,
     payload: row.payload ?? {},
-    target: row.target_type && row.target_id ? { type: row.target_type, id: row.target_id } : null,
+    target:
+      row.target_type && row.target_id
+        ? { type: row.target_type, id: row.target_id }
+        : null,
     isRead: row.read_at !== null,
     readAt: row.read_at,
     createdAt: row.created_at,
@@ -106,7 +114,10 @@ export class NotificationsService {
    * for invalid input and NotificationRecipientNotFoundError for an
    * unknown recipient (inside a caller transaction, that error aborts it).
    */
-  async create(input: CreateNotificationInput, manager?: EntityManager): Promise<CreateNotificationResult> {
+  async create(
+    input: CreateNotificationInput,
+    manager?: EntityManager,
+  ): Promise<CreateNotificationResult> {
     const n = normalizeNotificationInput(input);
     const em = manager ?? this.dataSource.manager;
     let rows: NotificationRow[];
@@ -117,10 +128,23 @@ export class NotificationsService {
          VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7, $8)
          ON CONFLICT (recipient_user_id, event_key) DO NOTHING
          RETURNING ${COLUMNS}`,
-        [n.recipientUserId, n.type, n.title, n.body, JSON.stringify(n.payload), n.targetType, n.targetId, n.eventKey],
+        [
+          n.recipientUserId,
+          n.type,
+          n.title,
+          n.body,
+          JSON.stringify(n.payload),
+          n.targetType,
+          n.targetId,
+          n.eventKey,
+        ],
       );
     } catch (error) {
-      if (typeof error === 'object' && error !== null && (error as { code?: string }).code === '23503') {
+      if (
+        typeof error === 'object' &&
+        error !== null &&
+        (error as { code?: string }).code === '23503'
+      ) {
         throw new NotificationRecipientNotFoundError(n.recipientUserId);
       }
       throw error;
@@ -140,7 +164,10 @@ export class NotificationsService {
   }
 
   /** Creates several notifications (e.g. every staff member of a provider) in one transaction. */
-  async createMany(inputs: CreateNotificationInput[], manager?: EntityManager): Promise<CreateNotificationResult[]> {
+  async createMany(
+    inputs: CreateNotificationInput[],
+    manager?: EntityManager,
+  ): Promise<CreateNotificationResult[]> {
     const run = async (em: EntityManager) => {
       const results: CreateNotificationResult[] = [];
       for (const input of inputs) results.push(await this.create(input, em));
@@ -149,23 +176,48 @@ export class NotificationsService {
     return manager ? run(manager) : this.dataSource.transaction(run);
   }
 
-  async list(recipientUserId: string, query: NotificationListQuery): Promise<PaginatedResult<NotificationView, NotificationListEcho>> {
+  async list(
+    recipientUserId: string,
+    query: NotificationListQuery,
+  ): Promise<PaginatedResult<NotificationView, NotificationListEcho>> {
     const anchor =
       query.maxId ??
-      ((await this.dataSource.query(`SELECT max(id)::text AS max FROM notifications WHERE recipient_user_id = $1`, [recipientUserId])) as { max: string | null }[])[0].max;
+      (
+        (await this.dataSource.query(
+          `SELECT max(id)::text AS max FROM notifications WHERE recipient_user_id = $1`,
+          [recipientUserId],
+        )) as { max: string | null }[]
+      )[0].max;
 
     if (anchor === null) {
-      return { items: [], meta: buildPaginationMeta(query.page, query.limit, 0), query: { status: query.status, maxId: null } };
+      return {
+        items: [],
+        meta: buildPaginationMeta(query.page, query.limit, 0),
+        query: { status: query.status, maxId: null },
+      };
     }
 
-    const readFilter = query.status === 'unread' ? 'AND read_at IS NULL' : query.status === 'read' ? 'AND read_at IS NOT NULL' : '';
+    const readFilter =
+      query.status === 'unread'
+        ? 'AND read_at IS NULL'
+        : query.status === 'read'
+          ? 'AND read_at IS NOT NULL'
+          : '';
     const where = `recipient_user_id = $1 AND id <= $2 ${readFilter}`;
-    const [{ total }] = (await this.dataSource.query(`SELECT count(*)::int AS total FROM notifications WHERE ${where}`, [recipientUserId, anchor])) as { total: number }[];
+    const [{ total }] = (await this.dataSource.query(
+      `SELECT count(*)::int AS total FROM notifications WHERE ${where}`,
+      [recipientUserId, anchor],
+    )) as { total: number }[];
     // Order by the bigint column, qualified: a bare "id" would resolve to the
     // text output alias (id::text AS id) and sort lexicographically ("9" > "30").
     const rows: NotificationRow[] = await this.dataSource.query(
       `SELECT ${COLUMNS} FROM notifications WHERE ${where} ORDER BY notifications.id DESC LIMIT $3 OFFSET $4`,
-      [recipientUserId, anchor, query.limit, toPageOffset(query.page, query.limit)],
+      [
+        recipientUserId,
+        anchor,
+        query.limit,
+        toPageOffset(query.page, query.limit),
+      ],
     );
 
     return {
@@ -184,7 +236,10 @@ export class NotificationsService {
   }
 
   /** Details; does NOT mark the notification as read. */
-  async findOne(recipientUserId: string, id: string): Promise<NotificationView> {
+  async findOne(
+    recipientUserId: string,
+    id: string,
+  ): Promise<NotificationView> {
     const rows: NotificationRow[] = await this.dataSource.query(
       `SELECT ${COLUMNS} FROM notifications WHERE id = $1 AND recipient_user_id = $2`,
       [id, recipientUserId],
@@ -194,7 +249,10 @@ export class NotificationsService {
   }
 
   /** Idempotent: an already read notification keeps its original readAt. */
-  async markRead(recipientUserId: string, id: string): Promise<NotificationView> {
+  async markRead(
+    recipientUserId: string,
+    id: string,
+  ): Promise<NotificationView> {
     const updated: [NotificationRow[], number] = await this.dataSource.query(
       `UPDATE notifications SET read_at = now() WHERE id = $1 AND recipient_user_id = $2 AND read_at IS NULL RETURNING ${COLUMNS}`,
       [id, recipientUserId],
@@ -209,7 +267,10 @@ export class NotificationsService {
    * those with id <= upToId (what the client has actually displayed), so
    * notifications arriving meanwhile stay unread. Idempotent.
    */
-  async markAllRead(recipientUserId: string, upToId?: string): Promise<{ markedCount: number; unreadCount: number }> {
+  async markAllRead(
+    recipientUserId: string,
+    upToId?: string,
+  ): Promise<{ markedCount: number; unreadCount: number }> {
     const params: string[] = [recipientUserId];
     let bound = '';
     if (upToId) {

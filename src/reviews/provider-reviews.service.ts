@@ -98,13 +98,19 @@ export class ProviderReviewsService {
     // nothing about other providers' review volume.
     const anchor =
       query.maxId ??
-      ((await this.dataSource.query(
-        `SELECT max(r.id)::text AS max FROM reviews r JOIN bookings b ON b.id = r.booking_id WHERE b.provider_id = $1`,
-        [providerId],
-      )) as { max: string | null }[])[0].max;
+      (
+        (await this.dataSource.query(
+          `SELECT max(r.id)::text AS max FROM reviews r JOIN bookings b ON b.id = r.booking_id WHERE b.provider_id = $1`,
+          [providerId],
+        )) as { max: string | null }[]
+      )[0].max;
 
     if (anchor === null) {
-      return { items: [], meta: buildPaginationMeta(query.page, query.limit, 0), query: echo(null) };
+      return {
+        items: [],
+        meta: buildPaginationMeta(query.page, query.limit, 0),
+        query: echo(null),
+      };
     }
 
     const params: unknown[] = [providerId, anchor];
@@ -115,11 +121,15 @@ export class ProviderReviewsService {
       conditions.push(`r.rating = $${params.length}`);
     }
     if (query.visibility !== 'all') {
-      conditions.push(query.visibility === 'visible' ? 'r.is_visible' : 'NOT r.is_visible');
+      conditions.push(
+        query.visibility === 'visible' ? 'r.is_visible' : 'NOT r.is_visible',
+      );
     }
     if (query.responded !== 'all') {
       conditions.push(
-        query.responded === 'responded' ? 'r.provider_response IS NOT NULL' : 'r.provider_response IS NULL',
+        query.responded === 'responded'
+          ? 'r.provider_response IS NOT NULL'
+          : 'r.provider_response IS NULL',
       );
     }
 
@@ -167,7 +177,10 @@ export class ProviderReviewsService {
   ): Promise<ProviderReviewView> {
     return this.dataSource.transaction(async (manager) => {
       // 1. Policy before any resource lookup (provider lifecycle matrix).
-      const provider = await this.ownershipService.getOwnedProvider(user.id, manager);
+      const provider = await this.ownershipService.getOwnedProvider(
+        user.id,
+        manager,
+      );
       assertProviderCanRespondToReviews(provider);
 
       // 2. Lock the review, scoped to the caller's provider. A review of
@@ -191,7 +204,9 @@ export class ProviderReviewsService {
       if (!locked || locked.owner_id !== user.id) {
         throw new NotFoundException(REVIEW_NOT_FOUND);
       }
-      assertProviderCanRespondToReviews({ approvalStatus: locked.approval_status });
+      assertProviderCanRespondToReviews({
+        approvalStatus: locked.approval_status,
+      });
       await this.assertActorStillAuthorized(manager, user);
 
       // 4. State checks.
@@ -220,12 +235,13 @@ export class ProviderReviewsService {
       )) as ProviderReviewRow[];
 
       // Ids only: the response text is customer-facing content, not log data.
-      this.logger.log(`Provider ${provider.id} responded to review ${reviewId} (user ${user.id})`);
+      this.logger.log(
+        `Provider ${provider.id} responded to review ${reviewId} (user ${user.id})`,
+      );
 
       return toProviderReviewView(row);
     });
   }
-
 
   /**
    * The JWT guard checked the account and session at the start of the
@@ -252,7 +268,9 @@ export class ProviderReviewsService {
       throw new UnauthorizedException();
     }
     if (account.role !== 'PROVIDER_OWNER') {
-      throw new ForbiddenException('Only the provider owner can respond to reviews');
+      throw new ForbiddenException(
+        'Only the provider owner can respond to reviews',
+      );
     }
   }
 }

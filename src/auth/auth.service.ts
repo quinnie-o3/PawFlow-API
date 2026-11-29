@@ -10,8 +10,15 @@ import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
 import * as bcrypt from 'bcrypt';
-import { DataSource, EntityManager, IsNull, MoreThan, Repository } from 'typeorm';
+import {
+  DataSource,
+  EntityManager,
+  IsNull,
+  MoreThan,
+  Repository,
+} from 'typeorm';
 
+import { isUniqueViolation } from '../common/utils/db-errors';
 import { User } from '../users/entities/user.entity';
 import {
   accessTokenTtlSeconds,
@@ -24,7 +31,10 @@ import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
 import { EmailVerificationService } from './email-verification.service';
 import { AuthRefreshToken } from './entities/auth-refresh-token.entity';
-import { AuthSession, type SessionRevokeReason } from './entities/auth-session.entity';
+import {
+  AuthSession,
+  type SessionRevokeReason,
+} from './entities/auth-session.entity';
 import { AuthenticatedUser } from './interfaces/authenticated-user.interface';
 import { JwtPayload } from './interfaces/jwt-payload.interface';
 import { BCRYPT_ROUNDS } from './password-policy';
@@ -52,8 +62,7 @@ interface IssuedSession {
 }
 
 type RefreshOutcome =
-  | ({ kind: 'rotated' } & IssuedSession)
-  | { kind: 'rejected'; message: string };
+  ({ kind: 'rotated' } & IssuedSession) | { kind: 'rejected'; message: string };
 
 const INVALID_REFRESH_TOKEN = 'Invalid or expired refresh token';
 
@@ -107,7 +116,7 @@ export class AuthService {
         return this.insertSession(manager, user, client);
       });
     } catch (error: unknown) {
-      if (this.isDuplicateEmailError(error)) {
+      if (isUniqueViolation(error)) {
         throw new ConflictException('Email is already registered');
       }
       throw error;
@@ -123,7 +132,10 @@ export class AuthService {
   async login(loginDto: LoginDto, client: SessionClientInfo = {}) {
     const user = await this.findByEmail(loginDto.email.toLowerCase());
 
-    if (!user || !(await bcrypt.compare(loginDto.password, user.passwordHash))) {
+    if (
+      !user ||
+      !(await bcrypt.compare(loginDto.password, user.passwordHash))
+    ) {
       throw new UnauthorizedException('Invalid email or password');
     }
 
@@ -187,7 +199,8 @@ export class AuthService {
           await this.revokeSession(manager, session, 'REUSE_DETECTED', now);
           return {
             kind: 'rejected',
-            message: 'Refresh token reuse detected; the session has been revoked',
+            message:
+              'Refresh token reuse detected; the session has been revoked',
           };
         }
 
@@ -225,14 +238,26 @@ export class AuthService {
   /** Revokes the session of the access token used for this request. */
   async logout(user: AuthenticatedUser, now: Date = new Date()): Promise<void> {
     await this.dataSource.getRepository(AuthSession).update(
-      { id: this.requireSessionId(user), userId: user.id, revokedAt: IsNull() },
+      {
+        id: this.requireSessionId(user),
+        userId: user.id,
+        revokedAt: IsNull(),
+      },
       { revokedAt: now, revokedReason: 'LOGOUT' },
     );
   }
 
   /** Revokes every session of the user, including the current one. */
-  async logoutAll(user: AuthenticatedUser, now: Date = new Date()): Promise<void> {
-    await revokeUserSessions(this.dataSource.manager, user.id, 'LOGOUT_ALL', now);
+  async logoutAll(
+    user: AuthenticatedUser,
+    now: Date = new Date(),
+  ): Promise<void> {
+    await revokeUserSessions(
+      this.dataSource.manager,
+      user.id,
+      'LOGOUT_ALL',
+      now,
+    );
   }
 
   /** Active (not revoked, not expired) sessions of the user, most recently used first. */
@@ -320,7 +345,9 @@ export class AuthService {
       id: randomUUID(),
       userId: user.id,
       lastUsedAt: now,
-      expiresAt: new Date(now.getTime() + refreshSessionTtlSeconds(this.configService) * 1000),
+      expiresAt: new Date(
+        now.getTime() + refreshSessionTtlSeconds(this.configService) * 1000,
+      ),
       revokedAt: null,
       revokedReason: null,
     });
@@ -363,13 +390,20 @@ export class AuthService {
     await manager.getRepository(AuthSession).save(session);
   }
 
-  private applyClientInfo(session: AuthSession, client: SessionClientInfo): void {
+  private applyClientInfo(
+    session: AuthSession,
+    client: SessionClientInfo,
+  ): void {
     if (client.userAgent !== undefined) {
-      session.userAgent = client.userAgent ? client.userAgent.slice(0, 255) : null;
+      session.userAgent = client.userAgent
+        ? client.userAgent.slice(0, 255)
+        : null;
     }
 
     if (client.ipAddress !== undefined) {
-      session.ipAddress = client.ipAddress ? client.ipAddress.slice(0, 45) : null;
+      session.ipAddress = client.ipAddress
+        ? client.ipAddress.slice(0, 45)
+        : null;
     }
   }
 
@@ -422,14 +456,5 @@ export class AuthService {
       createdAt: user.createdAt,
       updatedAt: user.updatedAt,
     };
-  }
-
-  private isDuplicateEmailError(error: unknown): boolean {
-    return (
-      typeof error === 'object' &&
-      error !== null &&
-      'code' in error &&
-      error.code === '23505'
-    );
   }
 }

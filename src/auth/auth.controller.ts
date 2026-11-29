@@ -51,7 +51,10 @@ import { VerifyEmailDto } from './dto/verify-email.dto';
 import { EmailVerificationService } from './email-verification.service';
 import { TURNSTILE_ACTIONS } from './bot-protection/turnstile.config';
 import { TurnstileService } from './bot-protection/turnstile.service';
-import { AuthRateLimitGuard, RateLimit } from './rate-limit/auth-rate-limit.guard';
+import {
+  AuthRateLimitGuard,
+  RateLimit,
+} from './rate-limit/auth-rate-limit.guard';
 import type { AuthenticatedUser } from './interfaces/authenticated-user.interface';
 import { Public } from './decorators/public.decorator';
 
@@ -115,7 +118,11 @@ export class AuthController {
   @ApiServiceUnavailableResponse({ description: BOT_UNAVAILABLE })
   async register(@Body() registerDto: RegisterDto, @Req() request: Request) {
     // P3-BE03: verified after validation, before any user/session is created.
-    await this.turnstile.verify(registerDto.turnstileToken, TURNSTILE_ACTIONS.register, request.ip);
+    await this.turnstile.verify(
+      registerDto.turnstileToken,
+      TURNSTILE_ACTIONS.register,
+      request.ip,
+    );
 
     return this.authService.register(registerDto, clientInfo(request));
   }
@@ -145,7 +152,11 @@ export class AuthController {
   @ApiServiceUnavailableResponse({ description: BOT_UNAVAILABLE })
   async login(@Body() loginDto: LoginDto, @Req() request: Request) {
     // P3-BE03: verified before the password is checked or a session opened.
-    await this.turnstile.verify(loginDto.turnstileToken, TURNSTILE_ACTIONS.login, request.ip);
+    await this.turnstile.verify(
+      loginDto.turnstileToken,
+      TURNSTILE_ACTIONS.login,
+      request.ip,
+    );
 
     return this.authService.login(loginDto, clientInfo(request));
   }
@@ -164,8 +175,12 @@ export class AuthController {
       'Clients must therefore serialize refreshes (one in flight at a time) and always store the newest refresh token. ' +
       'No access token is required.',
   })
-  @ApiOkResponse({ description: `Tokens rotated: ${AUTH_RESPONSE_DESCRIPTION}` })
-  @ApiBadRequestResponse({ description: 'refreshToken is missing or malformed.' })
+  @ApiOkResponse({
+    description: `Tokens rotated: ${AUTH_RESPONSE_DESCRIPTION}`,
+  })
+  @ApiBadRequestResponse({
+    description: 'refreshToken is missing or malformed.',
+  })
   @ApiUnauthorizedResponse({
     description:
       'Unknown, expired or revoked session; refresh token reuse (the session is now revoked); or the account is no longer active.',
@@ -183,7 +198,10 @@ export class AuthController {
       'Revokes the session of the access token used for this request. Its access and refresh tokens stop working immediately. Other sessions are not affected.',
   })
   @ApiNoContentResponse({ description: 'Session revoked.' })
-  @ApiUnauthorizedResponse({ description: 'Access token is missing, invalid, expired or already revoked.' })
+  @ApiUnauthorizedResponse({
+    description:
+      'Access token is missing, invalid, expired or already revoked.',
+  })
   async logout(@CurrentUser() user: AuthenticatedUser): Promise<void> {
     await this.authService.logout(user);
   }
@@ -193,10 +211,14 @@ export class AuthController {
   @ApiBearerAuth('access-token')
   @ApiOperation({
     summary: 'Log out of every session',
-    description: 'Revokes all sessions of the authenticated user, including the current one.',
+    description:
+      'Revokes all sessions of the authenticated user, including the current one.',
   })
   @ApiNoContentResponse({ description: 'All sessions revoked.' })
-  @ApiUnauthorizedResponse({ description: 'Access token is missing, invalid, expired or already revoked.' })
+  @ApiUnauthorizedResponse({
+    description:
+      'Access token is missing, invalid, expired or already revoked.',
+  })
   async logoutAll(@CurrentUser() user: AuthenticatedUser): Promise<void> {
     await this.authService.logoutAll(user);
   }
@@ -214,11 +236,23 @@ export class AuthController {
       type: 'array',
       items: {
         type: 'object',
-        required: ['id', 'createdAt', 'lastUsedAt', 'expiresAt', 'userAgent', 'ipAddress', 'current'],
+        required: [
+          'id',
+          'createdAt',
+          'lastUsedAt',
+          'expiresAt',
+          'userAgent',
+          'ipAddress',
+          'current',
+        ],
         properties: {
           id: { type: 'string', format: 'uuid' },
           createdAt: { type: 'string', format: 'date-time' },
-          lastUsedAt: { type: 'string', format: 'date-time', description: 'Login or last refresh.' },
+          lastUsedAt: {
+            type: 'string',
+            format: 'date-time',
+            description: 'Login or last refresh.',
+          },
           expiresAt: { type: 'string', format: 'date-time' },
           userAgent: { type: 'string', nullable: true },
           ipAddress: { type: 'string', nullable: true },
@@ -227,7 +261,9 @@ export class AuthController {
       },
     },
   })
-  @ApiUnauthorizedResponse({ description: 'Access token is missing, invalid, expired or revoked.' })
+  @ApiUnauthorizedResponse({
+    description: 'Access token is missing, invalid, expired or revoked.',
+  })
   listSessions(@CurrentUser() user: AuthenticatedUser) {
     return this.authService.listSessions(user);
   }
@@ -242,8 +278,13 @@ export class AuthController {
   })
   @ApiNoContentResponse({ description: 'Session revoked.' })
   @ApiBadRequestResponse({ description: 'Session id is not a UUID.' })
-  @ApiUnauthorizedResponse({ description: 'Access token is missing, invalid, expired or revoked.' })
-  @ApiNotFoundResponse({ description: 'No such session for this user (other users\' sessions are indistinguishable from missing ones).' })
+  @ApiUnauthorizedResponse({
+    description: 'Access token is missing, invalid, expired or revoked.',
+  })
+  @ApiNotFoundResponse({
+    description:
+      "No such session for this user (other users' sessions are indistinguishable from missing ones).",
+  })
   async revokeSession(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id', new ParseUUIDPipe()) sessionId: string,
@@ -294,15 +335,21 @@ export class AuthController {
       'On success EVERY session of the user is revoked, including the current one (reason PASSWORD_CHANGED), ' +
       'and any outstanding password-reset link stops working. The client must log in again with the new password.',
   })
-  @ApiNoContentResponse({ description: 'Password changed; all sessions revoked.' })
+  @ApiNoContentResponse({
+    description: 'Password changed; all sessions revoked.',
+  })
   @ApiBadRequestResponse({
     description:
       'Validation failed, `Current password is incorrect`, or `New password must be different from the current password`. Nothing changed.',
   })
   @ApiUnauthorizedResponse({
-    description: 'Access token missing/invalid/revoked, or the account is not active. Nothing changed.',
+    description:
+      'Access token missing/invalid/revoked, or the account is not active. Nothing changed.',
   })
-  @ApiConflictResponse({ description: 'The password was changed concurrently by another request. Nothing changed.' })
+  @ApiConflictResponse({
+    description:
+      'The password was changed concurrently by another request. Nothing changed.',
+  })
   async changePassword(
     @CurrentUser() user: AuthenticatedUser,
     @Body() dto: ChangePasswordDto,
@@ -322,15 +369,29 @@ export class AuthController {
       'For an ACTIVE account a single-use reset link is e-mailed (valid 30 minutes by default); it supersedes earlier links. ' +
       'Repeated requests within the cooldown (60 s by default) do not send another e-mail. Suspended/inactive accounts receive nothing.',
   })
-  @ApiAcceptedResponse({ type: ForgotPasswordResponseDto, description: 'Request accepted (identical for every address).' })
-  @ApiBadRequestResponse({ description: 'The body is not a valid e-mail address.' })
+  @ApiAcceptedResponse({
+    type: ForgotPasswordResponseDto,
+    description: 'Request accepted (identical for every address).',
+  })
+  @ApiBadRequestResponse({
+    description: 'The body is not a valid e-mail address.',
+  })
   @ApiForbiddenResponse({ description: BOT_FORBIDDEN })
-  @ApiTooManyRequestsResponse({ description: `${RATE_LIMITED} Limits are counted per client IP and per e-mail string, whether or not an account exists.` })
+  @ApiTooManyRequestsResponse({
+    description: `${RATE_LIMITED} Limits are counted per client IP and per e-mail string, whether or not an account exists.`,
+  })
   @ApiServiceUnavailableResponse({ description: BOT_UNAVAILABLE })
-  async forgotPassword(@Body() dto: ForgotPasswordDto, @Req() request: Request): Promise<ForgotPasswordResponseDto> {
+  async forgotPassword(
+    @Body() dto: ForgotPasswordDto,
+    @Req() request: Request,
+  ): Promise<ForgotPasswordResponseDto> {
     // P3-BE03: verified before the account lookup, so the outcome never
     // depends on whether the address belongs to an account.
-    await this.turnstile.verify(dto.turnstileToken, TURNSTILE_ACTIONS.forgotPassword, request.ip);
+    await this.turnstile.verify(
+      dto.turnstileToken,
+      TURNSTILE_ACTIONS.forgotPassword,
+      request.ip,
+    );
     await this.accountRecoveryService.requestPasswordReset(dto.email);
 
     return { message: FORGOT_PASSWORD_MESSAGE };
@@ -348,7 +409,9 @@ export class AuthController {
       '(reason PASSWORD_RESET) and every other outstanding reset/verification link is invalidated; the e-mail address is marked verified. ' +
       'The user is NOT logged in: the client must call /auth/login with the new password.',
   })
-  @ApiNoContentResponse({ description: 'Password reset; all sessions revoked.' })
+  @ApiNoContentResponse({
+    description: 'Password reset; all sessions revoked.',
+  })
   @ApiBadRequestResponse({
     description:
       'Validation failed (token malformed, password policy), or `Invalid or expired password reset token` ' +
@@ -357,9 +420,16 @@ export class AuthController {
   @ApiForbiddenResponse({ description: BOT_FORBIDDEN })
   @ApiTooManyRequestsResponse({ description: RATE_LIMITED })
   @ApiServiceUnavailableResponse({ description: BOT_UNAVAILABLE })
-  async resetPassword(@Body() dto: ResetPasswordDto, @Req() request: Request): Promise<void> {
+  async resetPassword(
+    @Body() dto: ResetPasswordDto,
+    @Req() request: Request,
+  ): Promise<void> {
     // P3-BE03: verified before the reset token is looked up or consumed.
-    await this.turnstile.verify(dto.turnstileToken, TURNSTILE_ACTIONS.resetPassword, request.ip);
+    await this.turnstile.verify(
+      dto.turnstileToken,
+      TURNSTILE_ACTIONS.resetPassword,
+      request.ip,
+    );
     await this.accountRecoveryService.resetPassword(dto);
   }
 
@@ -375,7 +445,10 @@ export class AuthController {
       'Consumes the verification token (single use) and marks the address verified. No access token is required. ' +
       'Verification is informational: no endpoint currently requires a verified address.',
   })
-  @ApiOkResponse({ type: VerifyEmailResponseDto, description: 'E-mail address verified.' })
+  @ApiOkResponse({
+    type: VerifyEmailResponseDto,
+    description: 'E-mail address verified.',
+  })
   @ApiBadRequestResponse({
     description:
       'Token malformed, or `Invalid or expired verification token` (unknown, expired, already used, superseded, or the account is not active).',
@@ -396,11 +469,20 @@ export class AuthController {
       'Issues a new verification link for the authenticated user (valid 24 hours by default) and e-mails it; earlier links stop working. ' +
       'E-mail delivery happens after the response: a 202 means the e-mail was queued, not delivered.',
   })
-  @ApiAcceptedResponse({ type: VerificationEmailSentResponseDto, description: 'Verification e-mail queued.' })
-  @ApiUnauthorizedResponse({ description: 'Access token missing/invalid/revoked, or the account is not active.' })
-  @ApiConflictResponse({ description: 'The e-mail address is already verified.' })
+  @ApiAcceptedResponse({
+    type: VerificationEmailSentResponseDto,
+    description: 'Verification e-mail queued.',
+  })
+  @ApiUnauthorizedResponse({
+    description:
+      'Access token missing/invalid/revoked, or the account is not active.',
+  })
+  @ApiConflictResponse({
+    description: 'The e-mail address is already verified.',
+  })
   @ApiTooManyRequestsResponse({
-    description: 'A verification e-mail was sent less than the cooldown ago; body includes `retryAfterSeconds`.',
+    description:
+      'A verification e-mail was sent less than the cooldown ago; body includes `retryAfterSeconds`.',
   })
   async resendVerification(
     @CurrentUser() user: AuthenticatedUser,

@@ -7,13 +7,14 @@ import { DataSource, Repository } from 'typeorm';
 
 import { revokeUserSessions } from '../auth/auth-session.util';
 import { revokeUserTokens } from '../auth/auth-user-token.util';
+import {
+  assertCurrentStatus,
+  findLockedById,
+} from '../common/utils/state-transition.util';
 import { User } from '../users/entities/user.entity';
 import { type AdminActivityAction } from './admin-activity-log.constants';
 import { AdminActivityLogService } from './admin-activity-log.service';
-import {
-  AdminUserQueryDto,
-  AdminUserStatus,
-} from './dto/admin-user-query.dto';
+import { AdminUserQueryDto, AdminUserStatus } from './dto/admin-user-query.dto';
 
 type AdminUserResponse = {
   id: string;
@@ -53,7 +54,7 @@ export class AdminUsersService {
       .orderBy('user.createdAt', 'DESC')
       .getMany();
 
-    return users.map((user) => this.toSafeResponse(user));
+    return users.map((user) => this.toSafeUserResponse(user));
   }
 
   async getUserById(userId: string) {
@@ -66,12 +67,14 @@ export class AdminUsersService {
       throw new NotFoundException('User not found');
     }
 
-    return this.toSafeResponse(user);
+    return this.toSafeUserResponse(user);
   }
 
   suspendUser(adminUserId: string, userId: string) {
     if (adminUserId === userId) {
-      throw new ConflictException('Administrators cannot suspend their own account');
+      throw new ConflictException(
+        'Administrators cannot suspend their own account',
+      );
     }
 
     return this.transitionUser(
@@ -107,15 +110,13 @@ export class AdminUsersService {
   ) {
     return this.dataSource.transaction(async (manager) => {
       const usersRepository = manager.getRepository(User);
-      const user = await usersRepository
-        .createQueryBuilder('user')
-        .setLock('pessimistic_write')
-        .where('user.id = :userId', { userId })
-        .getOne();
-
-      if (!user) {
-        throw new NotFoundException('User not found');
-      }
+      const user = await findLockedById(
+        manager,
+        User,
+        'user',
+        userId,
+        'User not found',
+      );
 
       // C-07: administrators cannot be suspended through the ordinary user
       // API. Thrown before any write, so no status change or audit record.
@@ -125,11 +126,11 @@ export class AdminUsersService {
         );
       }
 
-      if (user.status !== expectedStatus) {
-        throw new ConflictException(
-          `User must be ${expectedStatus} to ${action}`,
-        );
-      }
+      assertCurrentStatus(
+        user.status,
+        expectedStatus,
+        `User must be ${expectedStatus} to ${action}`,
+      );
 
       const fromStatus = user.status;
       user.status = nextStatus;
@@ -166,7 +167,7 @@ export class AdminUsersService {
         .where('user.id = :userId', { userId })
         .getOneOrFail();
 
-      return this.toSafeResponse(updatedUser);
+      return this.toSafeUserResponse(updatedUser);
     });
   }
 
@@ -185,7 +186,7 @@ export class AdminUsersService {
       ]);
   }
 
-  private toSafeResponse(user: User): AdminUserResponse {
+  private toSafeUserResponse(user: User): AdminUserResponse {
     return {
       id: user.id,
       fullName: user.fullName,

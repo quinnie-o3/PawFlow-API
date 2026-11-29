@@ -6,15 +6,20 @@ import {
 import { DataSource, Repository } from 'typeorm';
 
 import { Booking } from '../bookings/entities/booking.entity';
+import {
+  assertCurrentStatus,
+  findLockedById,
+} from '../common/utils/state-transition.util';
 import { Complaint } from '../complaints/entities/complaint.entity';
 import { Provider } from '../providers/entities/provider.entity';
 import { Review } from '../reviews/entities/review.entity';
-import {
-  type AdminActivityAction,
-} from './admin-activity-log.constants';
+import { type AdminActivityAction } from './admin-activity-log.constants';
 import { AdminActivityLogService } from './admin-activity-log.service';
 import { AdminComplaintActionDto } from './dto/admin-complaint-action.dto';
-import { AdminComplaintQueryDto, ComplaintStatus } from './dto/admin-complaint-query.dto';
+import {
+  AdminComplaintQueryDto,
+  ComplaintStatus,
+} from './dto/admin-complaint-query.dto';
 import {
   AdminProviderQueryDto,
   ProviderApprovalStatus,
@@ -101,7 +106,7 @@ export class AdminService {
       .orderBy('provider.createdAt', 'DESC')
       .getMany();
 
-    return providers.map((provider) => this.toSafeResponse(provider));
+    return providers.map((provider) => this.toSafeProviderResponse(provider));
   }
 
   async getProviderById(providerId: string) {
@@ -114,7 +119,7 @@ export class AdminService {
       throw new NotFoundException('Provider not found');
     }
 
-    return this.toSafeResponse(provider);
+    return this.toSafeProviderResponse(provider);
   }
 
   approveProvider(adminUserId: string, providerId: string) {
@@ -317,21 +322,19 @@ export class AdminService {
   ) {
     return this.dataSource.transaction(async (manager) => {
       const providersRepository = manager.getRepository(Provider);
-      const provider = await providersRepository
-        .createQueryBuilder('provider')
-        .setLock('pessimistic_write')
-        .where('provider.id = :providerId', { providerId })
-        .getOne();
+      const provider = await findLockedById(
+        manager,
+        Provider,
+        'provider',
+        providerId,
+        'Provider not found',
+      );
 
-      if (!provider) {
-        throw new NotFoundException('Provider not found');
-      }
-
-      if (provider.approvalStatus !== expectedStatus) {
-        throw new ConflictException(
-          `Provider must be ${expectedStatus} to ${action}`,
-        );
-      }
+      assertCurrentStatus(
+        provider.approvalStatus,
+        expectedStatus,
+        `Provider must be ${expectedStatus} to ${action}`,
+      );
 
       const fromStatus = provider.approvalStatus;
       provider.approvalStatus = nextStatus;
@@ -351,7 +354,7 @@ export class AdminService {
         .where('provider.id = :providerId', { providerId })
         .getOneOrFail();
 
-      return this.toSafeResponse(updatedProvider);
+      return this.toSafeProviderResponse(updatedProvider);
     });
   }
 
@@ -366,15 +369,13 @@ export class AdminService {
       const bookingsRepository = manager.getRepository(Booking);
       const providersRepository = manager.getRepository(Provider);
 
-      const review = await reviewsRepository
-        .createQueryBuilder('review')
-        .setLock('pessimistic_write')
-        .where('review.id = :reviewId', { reviewId })
-        .getOne();
-
-      if (!review) {
-        throw new NotFoundException('Review not found');
-      }
+      const review = await findLockedById(
+        manager,
+        Review,
+        'review',
+        reviewId,
+        'Review not found',
+      );
 
       const booking = await bookingsRepository.findOne({
         where: { id: review.bookingId },
@@ -384,17 +385,13 @@ export class AdminService {
         throw new NotFoundException('Booking not found for review');
       }
 
-      const provider = await providersRepository
-        .createQueryBuilder('provider')
-        .setLock('pessimistic_write')
-        .where('provider.id = :providerId', {
-          providerId: booking.providerId,
-        })
-        .getOne();
-
-      if (!provider) {
-        throw new NotFoundException('Provider not found for review');
-      }
+      const provider = await findLockedById(
+        manager,
+        Provider,
+        'provider',
+        booking.providerId,
+        'Provider not found for review',
+      );
 
       if (review.isVisible === isVisible) {
         throw new ConflictException(
@@ -452,21 +449,19 @@ export class AdminService {
   ) {
     return this.dataSource.transaction(async (manager) => {
       const complaintsRepository = manager.getRepository(Complaint);
-      const complaint = await complaintsRepository
-        .createQueryBuilder('complaint')
-        .setLock('pessimistic_write')
-        .where('complaint.id = :complaintId', { complaintId })
-        .getOne();
+      const complaint = await findLockedById(
+        manager,
+        Complaint,
+        'complaint',
+        complaintId,
+        'Complaint not found',
+      );
 
-      if (!complaint) {
-        throw new NotFoundException('Complaint not found');
-      }
-
-      if (complaint.status !== expectedStatus) {
-        throw new ConflictException(
-          `Complaint must be ${expectedStatus} for this action`,
-        );
-      }
+      assertCurrentStatus(
+        complaint.status,
+        expectedStatus,
+        `Complaint must be ${expectedStatus} for this action`,
+      );
 
       const fromStatus = complaint.status;
       const adminNoteChanged =
@@ -503,9 +498,7 @@ export class AdminService {
     });
   }
 
-  private createSafeProviderQuery(
-    providersRepository: Repository<Provider>,
-  ) {
+  private createSafeProviderQuery(providersRepository: Repository<Provider>) {
     return providersRepository
       .createQueryBuilder('provider')
       .innerJoinAndSelect('provider.owner', 'owner')
@@ -530,32 +523,34 @@ export class AdminService {
   }
 
   private createSafeReviewQuery(reviewsRepository: Repository<Review>) {
-    return reviewsRepository
-      .createQueryBuilder('review')
-      .innerJoinAndSelect('review.booking', 'booking')
-      // Same query, no per-row lookup: only the responder's id and name.
-      .leftJoin('review.respondedByUser', 'responder')
-      .select([
-        'review.id',
-        'review.bookingId',
-        'review.rating',
-        'review.comment',
-        'review.providerResponse',
-        'review.respondedAt',
-        'responder.id',
-        'responder.fullName',
-        'review.isVisible',
-        'review.createdAt',
-        'review.updatedAt',
-        'booking.id',
-        'booking.customerId',
-        'booking.providerId',
-        'booking.serviceId',
-        'booking.status',
-      ]);
+    return (
+      reviewsRepository
+        .createQueryBuilder('review')
+        .innerJoinAndSelect('review.booking', 'booking')
+        // Same query, no per-row lookup: only the responder's id and name.
+        .leftJoin('review.respondedByUser', 'responder')
+        .select([
+          'review.id',
+          'review.bookingId',
+          'review.rating',
+          'review.comment',
+          'review.providerResponse',
+          'review.respondedAt',
+          'responder.id',
+          'responder.fullName',
+          'review.isVisible',
+          'review.createdAt',
+          'review.updatedAt',
+          'booking.id',
+          'booking.customerId',
+          'booking.providerId',
+          'booking.serviceId',
+          'booking.status',
+        ])
+    );
   }
 
-  private toSafeResponse(provider: Provider): ProviderAdminResponse {
+  private toSafeProviderResponse(provider: Provider): ProviderAdminResponse {
     return {
       id: provider.id,
       businessName: provider.businessName,
@@ -586,7 +581,10 @@ export class AdminService {
       comment: review.comment,
       providerResponse: review.providerResponse,
       respondedBy: review.respondedByUser
-        ? { id: review.respondedByUser.id, fullName: review.respondedByUser.fullName }
+        ? {
+            id: review.respondedByUser.id,
+            fullName: review.respondedByUser.fullName,
+          }
         : null,
       respondedAt: review.respondedAt,
       isVisible: review.isVisible,

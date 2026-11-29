@@ -8,11 +8,7 @@ export const ADMIN_USER_ROLES = [
   'ADMIN',
 ] as const;
 
-export const ADMIN_USER_STATUSES = [
-  'ACTIVE',
-  'INACTIVE',
-  'SUSPENDED',
-] as const;
+export const ADMIN_USER_STATUSES = ['ACTIVE', 'INACTIVE', 'SUSPENDED'] as const;
 
 export type AdminUserRole = (typeof ADMIN_USER_ROLES)[number];
 export type AdminUserStatus = (typeof ADMIN_USER_STATUSES)[number];

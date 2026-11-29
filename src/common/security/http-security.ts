@@ -24,7 +24,8 @@ import { REQUEST_ID_HEADER } from '../observability/request-id';
  *     never because an untrusted client sent X-Forwarded-Proto: https.
  * X-Powered-By is removed in main.ts.
  */
-export const API_CSP = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
+export const API_CSP =
+  "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
 export const DOCS_CSP =
   "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; " +
   "connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
@@ -40,7 +41,10 @@ export interface SecurityHeadersOptions {
 
 export function securityHeadersMiddleware(options: SecurityHeadersOptions) {
   return (req: Request, res: Response, next: NextFunction): void => {
-    const docs = req.path === DOCS_PREFIX || req.path.startsWith(`${DOCS_PREFIX}/`) || req.path.startsWith(`${DOCS_PREFIX}-`);
+    const docs =
+      req.path === DOCS_PREFIX ||
+      req.path.startsWith(`${DOCS_PREFIX}/`) ||
+      req.path.startsWith(`${DOCS_PREFIX}-`);
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('X-Frame-Options', 'DENY');
     res.setHeader('Referrer-Policy', 'no-referrer');
@@ -50,14 +54,29 @@ export function securityHeadersMiddleware(options: SecurityHeadersOptions) {
     res.setHeader('Content-Security-Policy', docs ? DOCS_CSP : API_CSP);
     if (!docs) res.setHeader('Cache-Control', 'no-store');
     if (options.hstsMaxAgeSeconds > 0 && req.secure) {
-      res.setHeader('Strict-Transport-Security', `max-age=${options.hstsMaxAgeSeconds}; includeSubDomains`);
+      res.setHeader(
+        'Strict-Transport-Security',
+        `max-age=${options.hstsMaxAgeSeconds}; includeSubDomains`,
+      );
     }
     next();
   };
 }
 
-export const CORS_ALLOWED_METHODS = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'];
-export const CORS_ALLOWED_HEADERS = ['Authorization', 'Content-Type', 'Idempotency-Key', REQUEST_ID_HEADER];
+export const CORS_ALLOWED_METHODS = [
+  'GET',
+  'HEAD',
+  'POST',
+  'PUT',
+  'PATCH',
+  'DELETE',
+];
+export const CORS_ALLOWED_HEADERS = [
+  'Authorization',
+  'Content-Type',
+  'Idempotency-Key',
+  REQUEST_ID_HEADER,
+];
 
 /**
  * Exact-match origin allowlist. The Origin header is compared with the
@@ -72,11 +91,20 @@ export const CORS_ALLOWED_HEADERS = ['Authorization', 'Content-Type', 'Idempoten
  * Access-Control-Allow-Credentials stays true; this is safe only because
  * origins are an exact allowlist (never "*").
  */
-export function corsOptions(allowedOrigins: readonly string[], exposedHeaders: readonly string[]): CorsOptions {
+export function corsOptions(
+  allowedOrigins: readonly string[],
+  exposedHeaders: readonly string[],
+): CorsOptions {
   const allowed = new Set(allowedOrigins);
   return {
-    origin: (origin: string | undefined, callback: (err: Error | null, allow?: string | boolean) => void) => {
-      callback(null, typeof origin === 'string' && allowed.has(origin) ? origin : false);
+    origin: (
+      origin: string | undefined,
+      callback: (err: Error | null, allow?: string | boolean) => void,
+    ) => {
+      callback(
+        null,
+        typeof origin === 'string' && allowed.has(origin) ? origin : false,
+      );
     },
     credentials: true,
     methods: CORS_ALLOWED_METHODS,

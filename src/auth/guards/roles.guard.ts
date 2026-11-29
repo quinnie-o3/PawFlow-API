@@ -6,10 +6,7 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 
-import {
-  ROLES_KEY,
-  type UserRole,
-} from '../decorators/roles.decorator';
+import { ROLES_KEY, type UserRole } from '../decorators/roles.decorator';
 import type { AuthenticatedUser } from '../interfaces/authenticated-user.interface';
 
 interface AuthenticatedRequest {
@@ -30,8 +27,7 @@ export class RolesGuard implements CanActivate {
       return true;
     }
 
-    const request =
-      context.switchToHttp().getRequest<AuthenticatedRequest>();
+    const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
 
     const user = request.user;
 

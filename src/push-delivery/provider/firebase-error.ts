@@ -1,6 +1,9 @@
 import type { DeliveryResult } from './push-provider.types';
 
-type FailureResult = Exclude<DeliveryResult, { outcome: 'ACCEPTED' } | { outcome: 'DISABLED' }>;
+type FailureResult = Exclude<
+  DeliveryResult,
+  { outcome: 'ACCEPTED' } | { outcome: 'DISABLED' }
+>;
 
 /**
  * Firebase Admin SDK (v14) error code -> delivery outcome.
@@ -12,7 +15,10 @@ type FailureResult = Exclude<DeliveryResult, { outcome: 'ACCEPTED' } | { outcome
  * SENDER_ID_MISMATCH / PERMISSION_DENIED -> mismatched-credential,
  * UNAUTHENTICATED / APNS_AUTH_ERROR -> third-party-auth-error.
  */
-const TABLE: Record<string, FailureResult['outcome'] | 'TRANSIENT_CLEAR' | 'TRANSIENT_AMBIGUOUS'> = {
+const TABLE: Record<
+  string,
+  FailureResult['outcome'] | 'TRANSIENT_CLEAR' | 'TRANSIENT_AMBIGUOUS'
+> = {
   // The destination is gone: the only reason to revoke a device.
   'messaging/registration-token-not-registered': 'INVALID_DESTINATION',
   'messaging/installation-id-not-registered': 'INVALID_DESTINATION',
@@ -58,16 +64,24 @@ const SAFE_CODE = /^[a-z][a-z0-9-]{0,30}\/[a-z0-9][a-z0-9-]{0,60}$/;
 const MAX_RETRY_AFTER_MS = 24 * 60 * 60 * 1000;
 
 function codeOf(error: unknown): string {
-  if (typeof error !== 'object' || error === null) return 'pawflow/unknown-error';
-  const raw = (error as { code?: unknown }).code ?? (error as { errorInfo?: { code?: unknown } }).errorInfo?.code;
+  if (typeof error !== 'object' || error === null)
+    return 'pawflow/unknown-error';
+  const raw =
+    (error as { code?: unknown }).code ??
+    (error as { errorInfo?: { code?: unknown } }).errorInfo?.code;
   if (typeof raw !== 'string') return 'pawflow/unknown-error';
   const code = (raw.includes('/') ? raw : `messaging/${raw}`).toLowerCase();
   return SAFE_CODE.test(code) ? code : 'pawflow/unknown-error';
 }
 
 /** Retry-After (seconds or HTTP date) from the SDK error's HTTP response, if any. */
-export function retryAfterMs(error: unknown, now: number = Date.now()): number | null {
-  const headers = (error as { httpResponse?: { headers?: Record<string, unknown> } } | null)?.httpResponse?.headers;
+export function retryAfterMs(
+  error: unknown,
+  now: number = Date.now(),
+): number | null {
+  const headers = (
+    error as { httpResponse?: { headers?: Record<string, unknown> } } | null
+  )?.httpResponse?.headers;
   if (!headers || typeof headers !== 'object') return null;
   const value = headers['retry-after'] ?? headers['Retry-After'];
   const s = Array.isArray(value) ? value[0] : value;
@@ -89,7 +103,10 @@ export function retryAfterMs(error: unknown, now: number = Date.now()): number |
  * conservatively: TRANSIENT + ambiguous (retry later, never revoke).
  * The returned code is sanitized; error messages are never returned.
  */
-export function classifyFirebaseError(error: unknown, now: number = Date.now()): FailureResult {
+export function classifyFirebaseError(
+  error: unknown,
+  now: number = Date.now(),
+): FailureResult {
   const code = codeOf(error);
   const kind = TABLE[code];
   switch (kind) {
@@ -99,10 +116,24 @@ export function classifyFirebaseError(error: unknown, now: number = Date.now()):
     case 'CONFIGURATION':
       return { outcome: kind, code };
     case 'RATE_LIMITED':
-      return { outcome: 'RATE_LIMITED', code, retryAfterMs: retryAfterMs(error, now) };
+      return {
+        outcome: 'RATE_LIMITED',
+        code,
+        retryAfterMs: retryAfterMs(error, now),
+      };
     case 'TRANSIENT_CLEAR':
-      return { outcome: 'TRANSIENT', code, ambiguous: false, retryAfterMs: retryAfterMs(error, now) };
+      return {
+        outcome: 'TRANSIENT',
+        code,
+        ambiguous: false,
+        retryAfterMs: retryAfterMs(error, now),
+      };
     default:
-      return { outcome: 'TRANSIENT', code, ambiguous: true, retryAfterMs: retryAfterMs(error, now) };
+      return {
+        outcome: 'TRANSIENT',
+        code,
+        ambiguous: true,
+        retryAfterMs: retryAfterMs(error, now),
+      };
   }
 }

@@ -42,7 +42,9 @@ export const REVIEW_RESPONSE_TRIM_CODE_POINTS = [
   8199, 8200, 8201, 8202, 8232, 8233, 8239, 8287, 12288, 65279,
 ] as const;
 
-const TRIM_SET_SQL = REVIEW_RESPONSE_TRIM_CODE_POINTS.map((c) => `chr(${c})`).join(' || ');
+const TRIM_SET_SQL = REVIEW_RESPONSE_TRIM_CODE_POINTS.map(
+  (c) => `chr(${c})`,
+).join(' || ');
 export const REVIEW_RESPONSE_CONSISTENCY_CHECK =
   `("provider_response" IS NULL AND "responded_by" IS NULL AND "responded_at" IS NULL) OR ` +
   `("provider_response" IS NOT NULL AND "responded_at" IS NOT NULL)`;

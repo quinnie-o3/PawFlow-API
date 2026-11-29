@@ -35,9 +35,7 @@ import { ServicesService } from './services.service';
 @ApiBearerAuth('access-token')
 @Controller('services')
 export class ServicesController {
-  constructor(
-    private readonly servicesService: ServicesService,
-  ) {}
+  constructor(private readonly servicesService: ServicesService) {}
 
   @Post()
   @Roles('PROVIDER_OWNER')
@@ -54,20 +52,17 @@ export class ServicesController {
     description: 'Authentication is required.',
   })
   @ApiForbiddenResponse({
-    description: 'Only provider owners can create services; REJECTED or SUSPENDED providers cannot manage services.',
+    description:
+      'Only provider owners can create services; REJECTED or SUSPENDED providers cannot manage services.',
   })
   @ApiNotFoundResponse({
-    description:
-      'Provider profile or active service category was not found.',
+    description: 'Provider profile or active service category was not found.',
   })
   createMyService(
     @CurrentUser() user: AuthenticatedUser,
     @Body() createServiceDto: CreateServiceDto,
   ) {
-    return this.servicesService.createMyService(
-      user.id,
-      createServiceDto,
-    );
+    return this.servicesService.createMyService(user.id, createServiceDto);
   }
 
   @Get('mine')
@@ -87,9 +82,7 @@ export class ServicesController {
   @ApiNotFoundResponse({
     description: 'Provider profile was not found.',
   })
-  getMyServices(
-    @CurrentUser() user: AuthenticatedUser,
-  ) {
+  getMyServices(@CurrentUser() user: AuthenticatedUser) {
     return this.servicesService.getMyServices(user.id);
   }
 
@@ -112,18 +105,14 @@ export class ServicesController {
       'Only provider owners can access services (REJECTED or SUSPENDED providers cannot modify them). A service owned by another provider returns 404.',
   })
   @ApiNotFoundResponse({
-    description:
-      'Provider profile or service was not found.',
+    description: 'Provider profile or service was not found.',
   })
   getMyServiceById(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id', ParseBigIntIdPipe)
     serviceId: string,
   ) {
-    return this.servicesService.getMyServiceById(
-      user.id,
-      serviceId,
-    );
+    return this.servicesService.getMyServiceById(user.id, serviceId);
   }
 
   @Patch('mine/:id')
@@ -135,8 +124,7 @@ export class ServicesController {
     description: 'Service updated successfully.',
   })
   @ApiBadRequestResponse({
-    description:
-      'Service ID or request data is invalid.',
+    description: 'Service ID or request data is invalid.',
   })
   @ApiUnauthorizedResponse({
     description: 'Authentication is required.',
@@ -146,8 +134,7 @@ export class ServicesController {
       'Only provider owners can access services (REJECTED or SUSPENDED providers cannot modify them). A service owned by another provider returns 404.',
   })
   @ApiNotFoundResponse({
-    description:
-      'Provider profile, service, or active category was not found.',
+    description: 'Provider profile, service, or active category was not found.',
   })
   @ApiConflictResponse({
     description:
@@ -186,17 +173,13 @@ export class ServicesController {
       'Only provider owners can access services (REJECTED or SUSPENDED providers cannot modify them). A service owned by another provider returns 404.',
   })
   @ApiNotFoundResponse({
-    description:
-      'Provider profile or service was not found.',
+    description: 'Provider profile or service was not found.',
   })
   async deactivateMyService(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id', ParseBigIntIdPipe)
     serviceId: string,
   ): Promise<void> {
-    await this.servicesService.deactivateMyService(
-      user.id,
-      serviceId,
-    );
+    await this.servicesService.deactivateMyService(user.id, serviceId);
   }
 }

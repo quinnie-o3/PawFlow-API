@@ -1,9 +1,15 @@
 import { Injectable, Logger } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 
-import type { CreateNotificationInput, NotificationType } from '../notifications/notification-types';
+import type {
+  CreateNotificationInput,
+  NotificationType,
+} from '../notifications/notification-types';
 import { NotificationsService } from '../notifications/notifications.service';
-import { type EnqueueResult, PushOutboxService } from '../push-delivery/push-outbox.service';
+import {
+  type EnqueueResult,
+  PushOutboxService,
+} from '../push-delivery/push-outbox.service';
 import type { Booking } from './entities/booking.entity';
 
 export type BookingEventStatus = Booking['status'];
@@ -29,7 +35,8 @@ interface BookingEventRule {
   body: (d: BookingEventDetails) => string;
 }
 
-const when = (d: BookingEventDetails) => `${d.slotDate} at ${d.startTime.slice(0, 5)}`;
+const when = (d: BookingEventDetails) =>
+  `${d.slotDate} at ${d.startTime.slice(0, 5)}`;
 
 /**
  * P3-BE06 event matrix (docs/phase3/p3-be06-event-contract.md §2): one rule
@@ -37,47 +44,58 @@ const when = (d: BookingEventDetails) => `${d.slotDate} at ${d.startTime.slice(0
  * time only; never names, contact data, price or the free-text `reason` of
  * reject / cancel / no-show.
  */
-export const BOOKING_EVENT_RULES: Readonly<Record<BookingEventStatus, BookingEventRule>> = {
+export const BOOKING_EVENT_RULES: Readonly<
+  Record<BookingEventStatus, BookingEventRule>
+> = {
   PENDING_CONFIRMATION: {
     type: 'BOOKING_CREATED',
     audience: 'PROVIDER',
     title: 'New booking request',
-    body: (d) => `${d.serviceName} for ${d.petName} on ${when(d)} is waiting for your confirmation.`,
+    body: (d) =>
+      `${d.serviceName} for ${d.petName} on ${when(d)} is waiting for your confirmation.`,
   },
   CONFIRMED: {
     type: 'BOOKING_CONFIRMED',
     audience: 'CUSTOMER',
     title: 'Booking confirmed',
-    body: (d) => `Your ${d.serviceName} booking for ${d.petName} on ${when(d)} was confirmed.`,
+    body: (d) =>
+      `Your ${d.serviceName} booking for ${d.petName} on ${when(d)} was confirmed.`,
   },
   REJECTED: {
     type: 'BOOKING_REJECTED',
     audience: 'CUSTOMER',
     title: 'Booking declined',
-    body: (d) => `Your ${d.serviceName} booking for ${d.petName} on ${when(d)} was declined by the provider.`,
+    body: (d) =>
+      `Your ${d.serviceName} booking for ${d.petName} on ${when(d)} was declined by the provider.`,
   },
   CANCELLED: {
     type: 'BOOKING_CANCELLED',
     audience: 'PROVIDER',
     title: 'Booking cancelled',
-    body: (d) => `The ${d.serviceName} booking for ${d.petName} on ${when(d)} was cancelled by the customer.`,
+    body: (d) =>
+      `The ${d.serviceName} booking for ${d.petName} on ${when(d)} was cancelled by the customer.`,
   },
   COMPLETED: {
     type: 'BOOKING_COMPLETED',
     audience: 'CUSTOMER',
     title: 'Booking completed',
-    body: (d) => `Your ${d.serviceName} booking for ${d.petName} on ${when(d)} was completed. You can now leave a review.`,
+    body: (d) =>
+      `Your ${d.serviceName} booking for ${d.petName} on ${when(d)} was completed. You can now leave a review.`,
   },
   NO_SHOW: {
     type: 'BOOKING_NO_SHOW',
     audience: 'CUSTOMER',
     title: 'Booking marked as no-show',
-    body: (d) => `Your ${d.serviceName} booking for ${d.petName} on ${when(d)} was marked as a no-show.`,
+    body: (d) =>
+      `Your ${d.serviceName} booking for ${d.petName} on ${when(d)} was marked as a no-show.`,
   },
 };
 
 /** Deterministic per real transition: the status-log row is the event identity. */
-export const bookingEventKey = (bookingId: string, statusLogId: string): string => `booking:${bookingId}:log:${statusLogId}`;
+export const bookingEventKey = (
+  bookingId: string,
+  statusLogId: string,
+): string => `booking:${bookingId}:log:${statusLogId}`;
 
 export interface BookingTransitionEvent {
   bookingId: string;
@@ -135,11 +153,23 @@ export class BookingEventsService {
     private readonly outbox: PushOutboxService,
   ) {}
 
-  async record(manager: EntityManager, event: BookingTransitionEvent): Promise<BookingEventResult> {
+  async record(
+    manager: EntityManager,
+    event: BookingTransitionEvent,
+  ): Promise<BookingEventResult> {
     const rule = BOOKING_EVENT_RULES[event.newStatus];
-    if (!rule) throw new BookingEventError(`no rule for status ${String(event.newStatus)}`);
-    if (!BIGINT_ID.test(String(event.bookingId)) || !BIGINT_ID.test(String(event.statusLogId)) || !BIGINT_ID.test(String(event.actorUserId))) {
-      throw new BookingEventError('bookingId, statusLogId and actorUserId must be persisted ids');
+    if (!rule)
+      throw new BookingEventError(
+        `no rule for status ${String(event.newStatus)}`,
+      );
+    if (
+      !BIGINT_ID.test(String(event.bookingId)) ||
+      !BIGINT_ID.test(String(event.statusLogId)) ||
+      !BIGINT_ID.test(String(event.actorUserId))
+    ) {
+      throw new BookingEventError(
+        'bookingId, statusLogId and actorUserId must be persisted ids',
+      );
     }
 
     const [d] = (await manager.query(
@@ -161,38 +191,54 @@ export class BookingEventsService {
     )) as BookingEventDetails[];
     if (!d) throw new BookingEventError(`booking ${event.bookingId} not found`);
 
-    const audience = rule.audience === 'CUSTOMER' ? [d.customerId] : [d.ownerId, ...d.staffUserIds];
+    const audience =
+      rule.audience === 'CUSTOMER'
+        ? [d.customerId]
+        : [d.ownerId, ...d.staffUserIds];
     const recipientUserIds = [...new Set(audience)]
       .filter((id) => id !== String(event.actorUserId))
       .sort((a, b) => (BigInt(a) < BigInt(b) ? -1 : 1));
     const eventKey = bookingEventKey(d.bookingId, String(event.statusLogId));
 
-    const inputs: CreateNotificationInput[] = recipientUserIds.map((recipientUserId) => ({
-      recipientUserId,
-      type: rule.type,
-      title: rule.title,
-      body: rule.body(d).slice(0, 1000),
-      payload: {
-        bookingId: d.bookingId,
-        status: event.newStatus,
-        serviceName: d.serviceName.slice(0, 300),
-        petName: d.petName.slice(0, 300),
-        slotDate: d.slotDate,
-        startTime: d.startTime.slice(0, 5),
-      },
-      target: { type: 'BOOKING', id: d.bookingId },
-      eventKey,
-    }));
+    const inputs: CreateNotificationInput[] = recipientUserIds.map(
+      (recipientUserId) => ({
+        recipientUserId,
+        type: rule.type,
+        title: rule.title,
+        body: rule.body(d).slice(0, 1000),
+        payload: {
+          bookingId: d.bookingId,
+          status: event.newStatus,
+          serviceName: d.serviceName.slice(0, 300),
+          petName: d.petName.slice(0, 300),
+          slotDate: d.slotDate,
+          startTime: d.startTime.slice(0, 5),
+        },
+        target: { type: 'BOOKING', id: d.bookingId },
+        eventKey,
+      }),
+    );
 
-    const results = inputs.length ? await this.notifications.createMany(inputs, manager) : [];
+    const results = inputs.length
+      ? await this.notifications.createMany(inputs, manager)
+      : [];
     const notificationIds = results.map((r) => r.notification.id);
-    const createdNotificationIds = results.filter((r) => r.created).map((r) => r.notification.id);
+    const createdNotificationIds = results
+      .filter((r) => r.created)
+      .map((r) => r.notification.id);
     const outbox = await this.outbox.enqueue(manager, createdNotificationIds);
 
     this.logger.log(
       `Booking ${d.bookingId} -> ${event.newStatus}: ${rule.type} for ${recipientUserIds.length} recipient(s), ` +
         `${createdNotificationIds.length} new, push ${outbox.skipped ? 'skipped (disabled)' : `${outbox.enqueued.length} job(s)`}`,
     );
-    return { eventType: rule.type, eventKey, recipientUserIds, notificationIds, createdNotificationIds, outbox };
+    return {
+      eventType: rule.type,
+      eventKey,
+      recipientUserIds,
+      notificationIds,
+      createdNotificationIds,
+      outbox,
+    };
   }
 }

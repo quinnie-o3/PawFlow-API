@@ -37,7 +37,9 @@ export interface SchedulingClock {
 
 const pad = (value: number, length = 2) => String(value).padStart(length, '0');
 
-export function captureSchedulingClock(now: Date = new Date()): SchedulingClock {
+export function captureSchedulingClock(
+  now: Date = new Date(),
+): SchedulingClock {
   const hours = now.getHours();
   const minutes = now.getMinutes();
   const seconds = now.getSeconds();
@@ -105,7 +107,9 @@ export function slotCoversServiceDuration(
   slot: Pick<SlotSchedule, 'startTime' | 'endTime'>,
   durationMinutes: number,
 ): boolean {
-  return toSeconds(slot.endTime) - toSeconds(slot.startTime) >= durationMinutes * 60;
+  return (
+    toSeconds(slot.endTime) - toSeconds(slot.startTime) >= durationMinutes * 60
+  );
 }
 
 /**

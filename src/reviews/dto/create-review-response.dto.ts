@@ -20,7 +20,8 @@ import {
  */
 export class CreateReviewResponseDto {
   @ApiProperty({
-    example: 'Thank you for your feedback. We have added a groomer on Saturdays.',
+    example:
+      'Thank you for your feedback. We have added a groomer on Saturdays.',
     minLength: REVIEW_RESPONSE_MIN_LENGTH,
     maxLength: REVIEW_RESPONSE_MAX_LENGTH,
     description:

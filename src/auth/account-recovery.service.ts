@@ -66,7 +66,9 @@ export class AccountRecoveryService {
     }
 
     const sessionId = actor.sessionId;
-    const user = await this.dataSource.getRepository(User).findOne({ where: { id: actor.id } });
+    const user = await this.dataSource
+      .getRepository(User)
+      .findOne({ where: { id: actor.id } });
 
     if (!user || user.status !== 'ACTIVE') {
       throw new UnauthorizedException('Account is not active');
@@ -78,7 +80,9 @@ export class AccountRecoveryService {
 
     // bcrypt-equal (not string-equal): bcrypt ignores input beyond 72 bytes.
     if (await bcrypt.compare(dto.newPassword, user.passwordHash)) {
-      throw new BadRequestException('New password must be different from the current password');
+      throw new BadRequestException(
+        'New password must be different from the current password',
+      );
     }
 
     const newHash = await bcrypt.hash(dto.newPassword, BCRYPT_ROUNDS);
@@ -107,10 +111,15 @@ export class AccountRecoveryService {
       // The current password was verified against this hash; if it changed
       // meanwhile, the verification is stale.
       if (locked.passwordHash !== user.passwordHash) {
-        throw new ConflictException('The password was changed by another request; sign in again');
+        throw new ConflictException(
+          'The password was changed by another request; sign in again',
+        );
       }
 
-      await usersRepository.update({ id: locked.id }, { passwordHash: newHash });
+      await usersRepository.update(
+        { id: locked.id },
+        { passwordHash: newHash },
+      );
       await revokeUserSessions(manager, locked.id, 'PASSWORD_CHANGED', now);
       await revokeUserTokens(manager, locked.id, 'PASSWORD_RESET', now);
     });
@@ -138,7 +147,9 @@ export class AccountRecoveryService {
       await this.issueResetToken(user.id);
     }
 
-    const remaining = recoveryMinResponseMs(this.configService) - (performance.now() - startedAt);
+    const remaining =
+      recoveryMinResponseMs(this.configService) -
+      (performance.now() - startedAt);
 
     if (remaining > 0) {
       await delay(remaining);
@@ -184,7 +195,9 @@ export class AccountRecoveryService {
         to: issued.user.email,
         fullName: issued.user.fullName,
         link: this.mailService.frontendLink(PASSWORD_RESET_PATH, issued.token),
-        expiresInMinutes: Math.round(userTokenTtlSeconds(this.configService, 'PASSWORD_RESET') / 60),
+        expiresInMinutes: Math.round(
+          userTokenTtlSeconds(this.configService, 'PASSWORD_RESET') / 60,
+        ),
       }),
       async () => {
         await revokeUndeliveredUserToken(this.dataSource, ownerId, tokenHash);
@@ -198,7 +211,10 @@ export class AccountRecoveryService {
    * user, in one transaction. Does not log the user in. Every failure is the
    * same 400, so the endpoint does not reveal why a token is unusable.
    */
-  async resetPassword(dto: ResetPasswordDto, now: Date = new Date()): Promise<void> {
+  async resetPassword(
+    dto: ResetPasswordDto,
+    now: Date = new Date(),
+  ): Promise<void> {
     const tokenHash = hashUserToken(dto.token);
     const found = await this.dataSource.getRepository(AuthUserToken).findOne({
       where: { tokenHash, purpose: 'PASSWORD_RESET' },
@@ -220,7 +236,12 @@ export class AccountRecoveryService {
       // All writers of a user's tokens hold the user lock: this read is current.
       const token = await tokensRepository.findOne({ where: { id: found.id } });
 
-      if (!user || !token || user.status !== 'ACTIVE' || userTokenState(token, now) !== 'USABLE') {
+      if (
+        !user ||
+        !token ||
+        user.status !== 'ACTIVE' ||
+        userTokenState(token, now) !== 'USABLE'
+      ) {
         return false;
       }
 
@@ -240,7 +261,9 @@ export class AccountRecoveryService {
       );
 
       if (update.affected !== 1) {
-        throw new Error('Password reset token changed while the user row was locked');
+        throw new Error(
+          'Password reset token changed while the user row was locked',
+        );
       }
 
       await revokeUserTokens(manager, user.id, undefined, now);

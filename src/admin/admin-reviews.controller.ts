@@ -1,9 +1,4 @@
-import {
-  Controller,
-  Get,
-  Param,
-  Patch,
-} from '@nestjs/common';
+import { Controller, Get, Param, Patch } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiBearerAuth,
@@ -32,19 +27,29 @@ export class AdminReviewsController {
 
   @Get()
   @ApiOperation({ summary: 'List reviews for moderation' })
-  @ApiOkResponse({ description: 'Reviews returned successfully.', schema: { type: 'array', items: ADMIN_REVIEW_SCHEMA } })
+  @ApiOkResponse({
+    description: 'Reviews returned successfully.',
+    schema: { type: 'array', items: ADMIN_REVIEW_SCHEMA },
+  })
   @ApiUnauthorizedResponse({ description: 'Authentication is required.' })
-  @ApiForbiddenResponse({ description: 'Only administrators can access reviews.' })
+  @ApiForbiddenResponse({
+    description: 'Only administrators can access reviews.',
+  })
   getReviews() {
     return this.adminService.getReviews();
   }
 
   @Get(':id')
   @ApiOperation({ summary: 'Get review moderation detail' })
-  @ApiOkResponse({ description: 'Review returned successfully.', schema: ADMIN_REVIEW_SCHEMA })
+  @ApiOkResponse({
+    description: 'Review returned successfully.',
+    schema: ADMIN_REVIEW_SCHEMA,
+  })
   @ApiBadRequestResponse({ description: 'Review ID is invalid.' })
   @ApiUnauthorizedResponse({ description: 'Authentication is required.' })
-  @ApiForbiddenResponse({ description: 'Only administrators can access reviews.' })
+  @ApiForbiddenResponse({
+    description: 'Only administrators can access reviews.',
+  })
   @ApiNotFoundResponse({ description: 'Review was not found.' })
   getReviewById(@Param('id', ParseBigIntIdPipe) reviewId: string) {
     return this.adminService.getReviewById(reviewId);
@@ -52,10 +57,16 @@ export class AdminReviewsController {
 
   @Patch(':id/hide')
   @ApiOperation({ summary: 'Hide a visible review' })
-  @ApiOkResponse({ description: 'Review hidden and provider rating recalculated. An existing provider response is kept.', schema: ADMIN_REVIEW_SCHEMA })
+  @ApiOkResponse({
+    description:
+      'Review hidden and provider rating recalculated. An existing provider response is kept.',
+    schema: ADMIN_REVIEW_SCHEMA,
+  })
   @ApiBadRequestResponse({ description: 'Review ID is invalid.' })
   @ApiUnauthorizedResponse({ description: 'Authentication is required.' })
-  @ApiForbiddenResponse({ description: 'Only administrators can moderate reviews.' })
+  @ApiForbiddenResponse({
+    description: 'Only administrators can moderate reviews.',
+  })
   @ApiNotFoundResponse({ description: 'Review was not found.' })
   @ApiConflictResponse({ description: 'Only visible reviews can be hidden.' })
   hideReview(
@@ -67,10 +78,16 @@ export class AdminReviewsController {
 
   @Patch(':id/restore')
   @ApiOperation({ summary: 'Restore a hidden review' })
-  @ApiOkResponse({ description: 'Review restored and provider rating recalculated. The provider response, responder and time are unchanged.', schema: ADMIN_REVIEW_SCHEMA })
+  @ApiOkResponse({
+    description:
+      'Review restored and provider rating recalculated. The provider response, responder and time are unchanged.',
+    schema: ADMIN_REVIEW_SCHEMA,
+  })
   @ApiBadRequestResponse({ description: 'Review ID is invalid.' })
   @ApiUnauthorizedResponse({ description: 'Authentication is required.' })
-  @ApiForbiddenResponse({ description: 'Only administrators can moderate reviews.' })
+  @ApiForbiddenResponse({
+    description: 'Only administrators can moderate reviews.',
+  })
   @ApiNotFoundResponse({ description: 'Review was not found.' })
   @ApiConflictResponse({ description: 'Only hidden reviews can be restored.' })
   restoreReview(

@@ -1,9 +1,4 @@
-import {
-  Body,
-  Controller,
-  Param,
-  Post,
-} from '@nestjs/common';
+import { Body, Controller, Param, Post } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiBearerAuth,
@@ -27,9 +22,7 @@ import { ReviewsService } from './reviews.service';
 @ApiBearerAuth('access-token')
 @Controller('bookings')
 export class ReviewsController {
-  constructor(
-    private readonly reviewsService: ReviewsService,
-  ) {}
+  constructor(private readonly reviewsService: ReviewsService) {}
 
   @Post(':id/reviews')
   @Roles('CUSTOMER')
@@ -42,8 +35,7 @@ export class ReviewsController {
     description: 'Review submitted successfully.',
   })
   @ApiBadRequestResponse({
-    description:
-      'Booking ID, rating, or review comment is invalid.',
+    description: 'Booking ID, rating, or review comment is invalid.',
   })
   @ApiUnauthorizedResponse({
     description: 'Authentication is required.',
@@ -64,10 +56,6 @@ export class ReviewsController {
     @Param('id', ParseBigIntIdPipe) bookingId: string,
     @Body() dto: CreateReviewDto,
   ) {
-    return this.reviewsService.createReview(
-      user.id,
-      bookingId,
-      dto,
-    );
+    return this.reviewsService.createReview(user.id, bookingId, dto);
   }
 }

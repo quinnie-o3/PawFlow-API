@@ -28,7 +28,9 @@ export class AdminStatisticsController {
   })
   @ApiOkResponse({ description: 'Platform statistics returned successfully.' })
   @ApiUnauthorizedResponse({ description: 'Authentication is required.' })
-  @ApiForbiddenResponse({ description: 'Only administrators can access statistics.' })
+  @ApiForbiddenResponse({
+    description: 'Only administrators can access statistics.',
+  })
   getStatistics() {
     return this.adminStatisticsService.getStatistics();
   }

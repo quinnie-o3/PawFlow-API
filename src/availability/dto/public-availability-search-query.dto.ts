@@ -129,8 +129,7 @@ export class PublicAvailabilitySearchQueryDto {
           value >= fromDate
         );
       },
-      defaultMessage: () =>
-        'toDate must be the same as or later than fromDate',
+      defaultMessage: () => 'toDate must be the same as or later than fromDate',
     },
   })
   toDate?: string;

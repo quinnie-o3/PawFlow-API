@@ -1,23 +1,15 @@
-import {
-  BadRequestException,
-  Injectable,
-} from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 
 import { OwnershipService } from '../auth/authorization/ownership.service';
+import type { BookingStatus } from '../bookings/booking-status';
 import { Booking } from '../bookings/entities/booking.entity';
+import { addCalendarDays } from '../common/utils/calendar-date.util';
 import { Payment } from '../payments/entities/payment.entity';
 import { Review } from '../reviews/entities/review.entity';
 import { DashboardQueryDto } from './dto/dashboard-query.dto';
 import { DashboardDssService } from './dashboard-dss.service';
-
-type BookingStatus =
-  | 'PENDING_CONFIRMATION'
-  | 'CONFIRMED'
-  | 'REJECTED'
-  | 'COMPLETED'
-  | 'CANCELLED'
-  | 'NO_SHOW';
+import { roundToTwoDecimals, toSafeNumber } from './dashboard-metrics.util';
 
 type BookingVolumeByStatus = Record<BookingStatus, number> & {
   total: number;
@@ -36,10 +28,7 @@ export class DashboardService {
     private readonly ownershipService: OwnershipService,
   ) {}
 
-  async getProviderDashboard(
-    ownerUserId: string,
-    query: DashboardQueryDto,
-  ) {
+  async getProviderDashboard(ownerUserId: string, query: DashboardQueryDto) {
     this.validateReportingPeriod(query);
 
     const provider = await this.ownershipService.getOwnedProvider(ownerUserId);
@@ -52,11 +41,7 @@ export class DashboardService {
       averageRating,
       alerts,
     ] = await Promise.all([
-      this.getBookingVolumeByStatus(
-        provider.id,
-        query.from,
-        query.to,
-      ),
+      this.getBookingVolumeByStatus(provider.id, query.from, query.to),
       this.getPopularServices(provider.id, query.from, query.to),
       this.getReturningCustomers(provider.id, query.from, query.to),
       this.getRecordedRevenue(provider.id, query.from, query.to),
@@ -82,7 +67,7 @@ export class DashboardService {
         rate:
           resolvedBookings === 0
             ? null
-            : this.roundToTwoDecimals(
+            : roundToTwoDecimals(
                 (bookingVolumeByStatus.CANCELLED / resolvedBookings) * 100,
               ),
       },
@@ -94,14 +79,12 @@ export class DashboardService {
     };
   }
 
-
   private async getBookingVolumeByStatus(
     providerId: string,
     from: string,
     to: string,
   ): Promise<BookingVolumeByStatus> {
-    const bookingsRepository =
-      this.dataSource.getRepository(Booking);
+    const bookingsRepository = this.dataSource.getRepository(Booking);
 
     const rows = await bookingsRepository
       .createQueryBuilder('booking')
@@ -111,13 +94,10 @@ export class DashboardService {
       .where('booking.providerId = :providerId', {
         providerId,
       })
-      .andWhere(
-        'slot.slotDate BETWEEN :from AND :to',
-        {
-          from,
-          to,
-        },
-      )
+      .andWhere('slot.slotDate BETWEEN :from AND :to', {
+        from,
+        to,
+      })
       .groupBy('booking.status')
       .getRawMany<{
         status: BookingStatus;
@@ -177,7 +157,7 @@ export class DashboardService {
     return rows.map((row) => ({
       serviceId: row.serviceId,
       serviceName: row.serviceName,
-      completedBookings: this.toSafeNumber(row.completedBookings),
+      completedBookings: toSafeNumber(row.completedBookings),
     }));
   }
 
@@ -215,7 +195,7 @@ export class DashboardService {
       })
       .getRawOne<{ count: string }>();
 
-    return { count: this.toSafeNumber(row?.count) };
+    return { count: toSafeNumber(row?.count) };
   }
 
   private async getRecordedRevenue(
@@ -246,11 +226,7 @@ export class DashboardService {
     return { amount: this.formatAmount(row?.amount) };
   }
 
-  private async getAverageRating(
-    providerId: string,
-    from: string,
-    to: string,
-  ) {
+  private async getAverageRating(providerId: string, from: string, to: string) {
     const reviewsRepository = this.dataSource.getRepository(Review);
     const period = this.getHalfOpenPeriod(from, to);
 
@@ -267,20 +243,18 @@ export class DashboardService {
       })
       .getRawOne<{ count: string; average: string | null }>();
 
-    const reviewCount = this.toSafeNumber(row?.count);
+    const reviewCount = toSafeNumber(row?.count);
 
     return {
       reviewCount,
       average:
         reviewCount === 0 || row?.average === null || row?.average === undefined
           ? null
-          : this.roundToTwoDecimals(this.toSafeNumber(row.average)),
+          : roundToTwoDecimals(toSafeNumber(row.average)),
     };
   }
 
-  private validateReportingPeriod(
-    query: DashboardQueryDto,
-  ): void {
+  private validateReportingPeriod(query: DashboardQueryDto): void {
     if (query.from > query.to) {
       throw new BadRequestException(
         'The reporting period start date must not be after the end date',
@@ -291,25 +265,8 @@ export class DashboardService {
   private getHalfOpenPeriod(from: string, to: string): DateRange {
     return {
       start: `${from}T00:00:00.000Z`,
-      endExclusive: `${this.addDays(to, 1)}T00:00:00.000Z`,
+      endExclusive: `${addCalendarDays(to, 1)}T00:00:00.000Z`,
     };
-  }
-
-  private addDays(date: string, days: number): string {
-    const value = new Date(`${date}T00:00:00.000Z`);
-    value.setUTCDate(value.getUTCDate() + days);
-
-    return value.toISOString().slice(0, 10);
-  }
-
-  private toSafeNumber(value: string | number | undefined): number {
-    const numberValue = Number(value ?? 0);
-
-    return Number.isFinite(numberValue) ? numberValue : 0;
-  }
-
-  private roundToTwoDecimals(value: number): number {
-    return Math.round((value + Number.EPSILON) * 100) / 100;
   }
 
   private formatAmount(value: string | undefined): string {

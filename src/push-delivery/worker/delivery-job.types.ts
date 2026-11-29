@@ -76,9 +76,19 @@ export interface DeliveryJobContext {
 export type JobExecutionOutcome =
   | { kind: 'DELIVERED'; accepted: number; failedFinal: number }
   | { kind: 'NO_DESTINATIONS' }
-  | { kind: 'RETRY'; category: 'TRANSIENT' | 'RATE_LIMITED'; code: string; retryAfterMs?: number | null; ambiguous?: boolean }
+  | {
+      kind: 'RETRY';
+      category: 'TRANSIENT' | 'RATE_LIMITED';
+      code: string;
+      retryAfterMs?: number | null;
+      ambiguous?: boolean;
+    }
   | { kind: 'CONFIGURATION'; code: string }
-  | { kind: 'TERMINAL'; category: 'INVALID_PAYLOAD' | 'INVALID_REQUEST' | 'NOTIFICATION_MISSING'; code: string }
+  | {
+      kind: 'TERMINAL';
+      category: 'INVALID_PAYLOAD' | 'INVALID_REQUEST' | 'NOTIFICATION_MISSING';
+      code: string;
+    }
   | { kind: 'DISABLED' }
   /** BE07-03: the recipient is not opted in for this notification (authoritative preference read). Terminal, never retried. */
   | { kind: 'SUPPRESSED'; reason: 'PUSH_OPTED_OUT' };
@@ -91,4 +101,5 @@ export interface DeliveryJobExecutor {
 export const DELIVERY_JOB_EXECUTOR = Symbol('DELIVERY_JOB_EXECUTOR');
 
 /** Final state written by the worker for one attempt. */
-export type JobFinalState = 'DONE' | 'PENDING' | 'FAILED' | 'EXPIRED' | 'LOST_LEASE' | 'PERSIST_FAILED';
+export type JobFinalState =
+  'DONE' | 'PENDING' | 'FAILED' | 'EXPIRED' | 'LOST_LEASE' | 'PERSIST_FAILED';

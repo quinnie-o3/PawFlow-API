@@ -1,7 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 
-import { HttpException, HttpStatus, Inject, Injectable, Logger, Optional } from '@nestjs/common';
+import {
+  HttpException,
+  HttpStatus,
+  Inject,
+  Injectable,
+  Logger,
+  Optional,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
 import {
@@ -13,7 +20,10 @@ import {
 
 /** Injection token for the HTTP client (tests inject a stub; default: global fetch). */
 export const TURNSTILE_FETCH = Symbol('TURNSTILE_FETCH');
-export type TurnstileFetch = (url: string, init: RequestInit) => Promise<Response>;
+export type TurnstileFetch = (
+  url: string,
+  init: RequestInit,
+) => Promise<Response>;
 
 /**
  * Public error codes (also in docs/phase3/bot-protection.md). Cloudflare's own
@@ -27,9 +37,12 @@ export type BotProtectionErrorCode =
 
 const MESSAGES: Record<BotProtectionErrorCode, string> = {
   TURNSTILE_REQUIRED: 'Bot verification is required',
-  TURNSTILE_INVALID: 'Bot verification failed; please complete the challenge again',
-  TURNSTILE_EXPIRED: 'Bot verification expired or was already used; please complete the challenge again',
-  TURNSTILE_UNAVAILABLE: 'Bot verification is temporarily unavailable; please try again shortly',
+  TURNSTILE_INVALID:
+    'Bot verification failed; please complete the challenge again',
+  TURNSTILE_EXPIRED:
+    'Bot verification expired or was already used; please complete the challenge again',
+  TURNSTILE_UNAVAILABLE:
+    'Bot verification is temporarily unavailable; please try again shortly',
 };
 
 /** Seconds a client should wait before retrying after a verification-service failure. */
@@ -38,14 +51,18 @@ export const TURNSTILE_UNAVAILABLE_RETRY_AFTER_SECONDS = 5;
 export class BotProtectionException extends HttpException {
   constructor(readonly code: BotProtectionErrorCode) {
     const unavailable = code === 'TURNSTILE_UNAVAILABLE';
-    const status = unavailable ? HttpStatus.SERVICE_UNAVAILABLE : HttpStatus.FORBIDDEN;
+    const status = unavailable
+      ? HttpStatus.SERVICE_UNAVAILABLE
+      : HttpStatus.FORBIDDEN;
     super(
       {
         statusCode: status,
         error: unavailable ? 'Service Unavailable' : 'Forbidden',
         message: MESSAGES[code],
         code,
-        ...(unavailable ? { retryAfterSeconds: TURNSTILE_UNAVAILABLE_RETRY_AFTER_SECONDS } : {}),
+        ...(unavailable
+          ? { retryAfterSeconds: TURNSTILE_UNAVAILABLE_RETRY_AFTER_SECONDS }
+          : {}),
       },
       status,
     );
@@ -54,7 +71,13 @@ export class BotProtectionException extends HttpException {
 
 export type TurnstileVerification =
   | { verified: false; skipped: true }
-  | { verified: true; skipped: false; hostname: string; action: string | null; challengeTs: string | null };
+  | {
+      verified: true;
+      skipped: false;
+      hostname: string;
+      action: string | null;
+      challengeTs: string | null;
+    };
 
 interface SiteverifyResponse {
   success: boolean;
@@ -72,7 +95,11 @@ const MAX_ATTEMPTS = 2;
 const RETRY_DELAY_MS = 250;
 // Any other `success: false` code (e.g. invalid-input-response) is TURNSTILE_INVALID.
 const CHALLENGE_EXPIRED = new Set(['timeout-or-duplicate']);
-const SERVER_MISCONFIGURED = new Set(['missing-input-secret', 'invalid-input-secret', 'bad-request']);
+const SERVER_MISCONFIGURED = new Set([
+  'missing-input-secret',
+  'invalid-input-secret',
+  'bad-request',
+]);
 
 /**
  * P3-BE03 Cloudflare Turnstile server-side verification (Siteverify).
@@ -117,7 +144,11 @@ export class TurnstileService {
    * Verifies `token` for `action`. Resolves only when the request may
    * proceed; otherwise throws BotProtectionException (403 / 503).
    */
-  async verify(token: unknown, action: TurnstileAction, remoteIp?: string | null): Promise<TurnstileVerification> {
+  async verify(
+    token: unknown,
+    action: TurnstileAction,
+    remoteIp?: string | null,
+  ): Promise<TurnstileVerification> {
     if (this.config.mode === 'disabled') {
       return { verified: false, skipped: true };
     }
@@ -142,11 +173,18 @@ export class TurnstileService {
         result = await this.siteverify(config, token, idempotencyKey, remoteIp);
       } catch (error) {
         const reason = error instanceof Error ? error.message : 'unknown error';
-        if (!(error instanceof TransientSiteverifyError) || attempt === MAX_ATTEMPTS) {
-          this.logger.error(`Turnstile Siteverify unavailable (${action}, attempt ${attempt}/${MAX_ATTEMPTS}): ${reason}`);
+        if (
+          !(error instanceof TransientSiteverifyError) ||
+          attempt === MAX_ATTEMPTS
+        ) {
+          this.logger.error(
+            `Turnstile Siteverify unavailable (${action}, attempt ${attempt}/${MAX_ATTEMPTS}): ${reason}`,
+          );
           throw new BotProtectionException('TURNSTILE_UNAVAILABLE');
         }
-        this.logger.warn(`Turnstile Siteverify transient failure (${action}, attempt ${attempt}/${MAX_ATTEMPTS}): ${reason}; retrying`);
+        this.logger.warn(
+          `Turnstile Siteverify transient failure (${action}, attempt ${attempt}/${MAX_ATTEMPTS}): ${reason}; retrying`,
+        );
         await delay(RETRY_DELAY_MS);
       }
     }
@@ -158,7 +196,9 @@ export class TurnstileService {
     if (!result.success) {
       const codes = result.errorCodes;
       if (codes.some((c) => SERVER_MISCONFIGURED.has(c))) {
-        this.logger.error(`Turnstile Siteverify rejected the server configuration (${action}): ${codes.join(',')}`);
+        this.logger.error(
+          `Turnstile Siteverify rejected the server configuration (${action}): ${codes.join(',')}`,
+        );
         throw new BotProtectionException('TURNSTILE_UNAVAILABLE');
       }
       if (codes.some((c) => c === 'internal-error')) {
@@ -168,26 +208,52 @@ export class TurnstileService {
       if (codes.some((c) => CHALLENGE_EXPIRED.has(c))) {
         this.reject(action, 'TURNSTILE_EXPIRED', codes.join(','));
       }
-      this.reject(action, 'TURNSTILE_INVALID', codes.join(',') || 'success=false');
+      this.reject(
+        action,
+        'TURNSTILE_INVALID',
+        codes.join(',') || 'success=false',
+      );
     }
 
     if (config.rejectTestingKeyResults && result.testingKey) {
-      this.reject(action, 'TURNSTILE_INVALID', 'result produced by a Cloudflare testing key');
+      this.reject(
+        action,
+        'TURNSTILE_INVALID',
+        'result produced by a Cloudflare testing key',
+      );
     }
 
     const hostname = result.hostname?.toLowerCase() ?? null;
     if (!hostname || !config.expectedHostnames.has(hostname)) {
-      this.reject(action, 'TURNSTILE_INVALID', `hostname mismatch (got ${hostname ?? 'none'})`);
+      this.reject(
+        action,
+        'TURNSTILE_INVALID',
+        `hostname mismatch (got ${hostname ?? 'none'})`,
+      );
     }
 
     if (config.checkAction && result.action !== action) {
-      this.reject(action, 'TURNSTILE_INVALID', `action mismatch (got ${result.action ?? 'none'})`);
+      this.reject(
+        action,
+        'TURNSTILE_INVALID',
+        `action mismatch (got ${result.action ?? 'none'})`,
+      );
     }
 
-    return { verified: true, skipped: false, hostname, action: result.action, challengeTs: result.challengeTs };
+    return {
+      verified: true,
+      skipped: false,
+      hostname,
+      action: result.action,
+      challengeTs: result.challengeTs,
+    };
   }
 
-  private reject(action: TurnstileAction, code: BotProtectionErrorCode, reason: string): never {
+  private reject(
+    action: TurnstileAction,
+    code: BotProtectionErrorCode,
+    reason: string,
+  ): never {
     // Never the token, the secret or the client's credentials.
     this.logger.warn(`Turnstile rejected ${action}: ${code} (${reason})`);
     throw new BotProtectionException(code);
@@ -203,7 +269,10 @@ export class TurnstileService {
     try {
       response = await this.fetchImpl(config.siteverifyUrl, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
         body: JSON.stringify({
           secret: config.secret,
           response: token,
@@ -216,8 +285,17 @@ export class TurnstileService {
       });
     } catch (error) {
       // fetch rejects timeouts with a DOMException, which is not always `instanceof Error`.
-      const name = typeof error === 'object' && error !== null && typeof (error as { name?: unknown }).name === 'string' ? (error as { name: string }).name : 'Error';
-      throw new TransientSiteverifyError(name === 'TimeoutError' || name === 'AbortError' ? `timeout after ${config.timeoutMs} ms` : `network error (${name})`);
+      const name =
+        typeof error === 'object' &&
+        error !== null &&
+        typeof (error as { name?: unknown }).name === 'string'
+          ? (error as { name: string }).name
+          : 'Error';
+      throw new TransientSiteverifyError(
+        name === 'TimeoutError' || name === 'AbortError'
+          ? `timeout after ${config.timeoutMs} ms`
+          : `network error (${name})`,
+      );
     }
 
     if (response.status >= 500 || response.status === 429) {
@@ -228,10 +306,15 @@ export class TurnstileService {
     try {
       body = await response.json();
     } catch {
-      throw new TransientSiteverifyError(`non-JSON response (HTTP ${response.status})`);
+      throw new TransientSiteverifyError(
+        `non-JSON response (HTTP ${response.status})`,
+      );
     }
 
-    if (!response.ok && (typeof body !== 'object' || body === null || !('success' in body))) {
+    if (
+      !response.ok &&
+      (typeof body !== 'object' || body === null || !('success' in body))
+    ) {
       throw new Error(`unexpected HTTP ${response.status}`);
     }
 
@@ -245,14 +328,22 @@ function parseSiteverify(body: unknown): SiteverifyResponse {
   }
   const b = body as Record<string, unknown>;
   if (typeof b.success !== 'boolean') {
-    throw new TransientSiteverifyError('malformed response (success is not boolean)');
+    throw new TransientSiteverifyError(
+      'malformed response (success is not boolean)',
+    );
   }
   const rawCodes = b['error-codes'] ?? [];
-  if (!Array.isArray(rawCodes) || !rawCodes.every((c) => typeof c === 'string')) {
+  if (
+    !Array.isArray(rawCodes) ||
+    !rawCodes.every((c) => typeof c === 'string')
+  ) {
     throw new TransientSiteverifyError('malformed response (error-codes)');
   }
   const str = (v: unknown) => (typeof v === 'string' && v !== '' ? v : null);
-  const metadata = typeof b.metadata === 'object' && b.metadata !== null ? (b.metadata as Record<string, unknown>) : {};
+  const metadata =
+    typeof b.metadata === 'object' && b.metadata !== null
+      ? (b.metadata as Record<string, unknown>)
+      : {};
 
   return {
     success: b.success,

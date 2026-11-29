@@ -1,7 +1,10 @@
 import { type ArgumentsHost, Catch, HttpException } from '@nestjs/common';
 import { BaseExceptionFilter } from '@nestjs/core';
 
-import { annotateHostFailure, applyRetryAfterHeader } from '../observability/http-observability';
+import {
+  annotateHostFailure,
+  applyRetryAfterHeader,
+} from '../observability/http-observability';
 
 /**
  * Adds a `Retry-After` header (seconds) to HTTP errors whose body carries

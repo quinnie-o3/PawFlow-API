@@ -20,7 +20,10 @@ import { EmailVerificationService } from './email-verification.service';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { RolesGuard } from './guards/roles.guard';
 import { AuthRateLimit } from './rate-limit/auth-rate-limit.entity';
-import { ApiRateLimitGuard, ApiUserRateLimitInterceptor } from './rate-limit/api-rate-limit';
+import {
+  ApiRateLimitGuard,
+  ApiUserRateLimitInterceptor,
+} from './rate-limit/api-rate-limit';
 import { AuthRateLimitGuard } from './rate-limit/auth-rate-limit.guard';
 import { AuthRateLimitService } from './rate-limit/auth-rate-limit.service';
 import { JwtStrategy } from './strategies/jwt.strategy';
@@ -29,7 +32,13 @@ import { JwtStrategy } from './strategies/jwt.strategy';
   imports: [
     ConfigModule,
     MailModule,
-    TypeOrmModule.forFeature([User, AuthSession, AuthRefreshToken, AuthUserToken, AuthRateLimit]),
+    TypeOrmModule.forFeature([
+      User,
+      AuthSession,
+      AuthRefreshToken,
+      AuthUserToken,
+      AuthRateLimit,
+    ]),
     PassportModule.register({ defaultStrategy: 'jwt' }),
     JwtModule.registerAsync({
       imports: [ConfigModule],

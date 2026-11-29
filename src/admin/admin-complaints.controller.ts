@@ -1,11 +1,4 @@
-import {
-  Body,
-  Controller,
-  Get,
-  Param,
-  Patch,
-  Query,
-} from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Query } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiBearerAuth,
@@ -38,7 +31,9 @@ export class AdminComplaintsController {
   @ApiOkResponse({ description: 'Complaints returned successfully.' })
   @ApiBadRequestResponse({ description: 'Complaint status filter is invalid.' })
   @ApiUnauthorizedResponse({ description: 'Authentication is required.' })
-  @ApiForbiddenResponse({ description: 'Only administrators can access complaints.' })
+  @ApiForbiddenResponse({
+    description: 'Only administrators can access complaints.',
+  })
   getComplaints(@Query() query: AdminComplaintQueryDto) {
     return this.adminService.getComplaints(query);
   }
@@ -48,7 +43,9 @@ export class AdminComplaintsController {
   @ApiOkResponse({ description: 'Complaint returned successfully.' })
   @ApiBadRequestResponse({ description: 'Complaint ID is invalid.' })
   @ApiUnauthorizedResponse({ description: 'Authentication is required.' })
-  @ApiForbiddenResponse({ description: 'Only administrators can access complaints.' })
+  @ApiForbiddenResponse({
+    description: 'Only administrators can access complaints.',
+  })
   @ApiNotFoundResponse({ description: 'Complaint was not found.' })
   getComplaintById(@Param('id', ParseBigIntIdPipe) complaintId: string) {
     return this.adminService.getComplaintById(complaintId);
@@ -57,11 +54,17 @@ export class AdminComplaintsController {
   @Patch(':id/review')
   @ApiOperation({ summary: 'Mark an open complaint as in review' })
   @ApiOkResponse({ description: 'Complaint marked as in review successfully.' })
-  @ApiBadRequestResponse({ description: 'Complaint ID or request body is invalid.' })
+  @ApiBadRequestResponse({
+    description: 'Complaint ID or request body is invalid.',
+  })
   @ApiUnauthorizedResponse({ description: 'Authentication is required.' })
-  @ApiForbiddenResponse({ description: 'Only administrators can handle complaints.' })
+  @ApiForbiddenResponse({
+    description: 'Only administrators can handle complaints.',
+  })
   @ApiNotFoundResponse({ description: 'Complaint was not found.' })
-  @ApiConflictResponse({ description: 'Only OPEN complaints can be marked in review.' })
+  @ApiConflictResponse({
+    description: 'Only OPEN complaints can be marked in review.',
+  })
   markComplaintInReview(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id', ParseBigIntIdPipe) complaintId: string,
@@ -73,11 +76,17 @@ export class AdminComplaintsController {
   @Patch(':id/resolve')
   @ApiOperation({ summary: 'Resolve an in-review complaint' })
   @ApiOkResponse({ description: 'Complaint resolved successfully.' })
-  @ApiBadRequestResponse({ description: 'Complaint ID or request body is invalid.' })
+  @ApiBadRequestResponse({
+    description: 'Complaint ID or request body is invalid.',
+  })
   @ApiUnauthorizedResponse({ description: 'Authentication is required.' })
-  @ApiForbiddenResponse({ description: 'Only administrators can handle complaints.' })
+  @ApiForbiddenResponse({
+    description: 'Only administrators can handle complaints.',
+  })
   @ApiNotFoundResponse({ description: 'Complaint was not found.' })
-  @ApiConflictResponse({ description: 'Only IN_REVIEW complaints can be resolved.' })
+  @ApiConflictResponse({
+    description: 'Only IN_REVIEW complaints can be resolved.',
+  })
   resolveComplaint(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id', ParseBigIntIdPipe) complaintId: string,
@@ -89,11 +98,17 @@ export class AdminComplaintsController {
   @Patch(':id/reject')
   @ApiOperation({ summary: 'Reject an in-review complaint' })
   @ApiOkResponse({ description: 'Complaint rejected successfully.' })
-  @ApiBadRequestResponse({ description: 'Complaint ID or request body is invalid.' })
+  @ApiBadRequestResponse({
+    description: 'Complaint ID or request body is invalid.',
+  })
   @ApiUnauthorizedResponse({ description: 'Authentication is required.' })
-  @ApiForbiddenResponse({ description: 'Only administrators can handle complaints.' })
+  @ApiForbiddenResponse({
+    description: 'Only administrators can handle complaints.',
+  })
   @ApiNotFoundResponse({ description: 'Complaint was not found.' })
-  @ApiConflictResponse({ description: 'Only IN_REVIEW complaints can be rejected.' })
+  @ApiConflictResponse({
+    description: 'Only IN_REVIEW complaints can be rejected.',
+  })
   rejectComplaint(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id', ParseBigIntIdPipe) complaintId: string,

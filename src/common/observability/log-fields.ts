@@ -14,7 +14,15 @@
 
 export const MAX_MESSAGE_LENGTH = 512;
 
-const HTTP_METHODS = new Set(['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']);
+const HTTP_METHODS = new Set([
+  'GET',
+  'HEAD',
+  'POST',
+  'PUT',
+  'PATCH',
+  'DELETE',
+  'OPTIONS',
+]);
 
 export const EVENT_NAME_PATTERN = /^[a-z][a-z0-9]*(\.[a-z][a-z0-9_]*){1,4}$/;
 export const ERROR_CODE_PATTERN = /^[A-Z][A-Z0-9_]{1,63}$/;
@@ -36,7 +44,10 @@ const pattern =
 const integer =
   (min: number, max: number): Rule =>
   (value) =>
-    typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max
+    typeof value === 'number' &&
+    Number.isInteger(value) &&
+    value >= min &&
+    value <= max
       ? value
       : undefined;
 
@@ -46,13 +57,15 @@ const duration: Rule = (value) =>
     : undefined;
 
 const id: Rule = (value) =>
-  (typeof value === 'string' || typeof value === 'number') && ID_PATTERN.test(String(value))
+  (typeof value === 'string' || typeof value === 'number') &&
+  ID_PATTERN.test(String(value))
     ? String(value)
     : undefined;
 
 /** The only event fields that can ever reach a log line. */
 const FIELD_RULES: Readonly<Record<string, Rule>> = {
-  method: (value) => (typeof value === 'string' && HTTP_METHODS.has(value) ? value : undefined),
+  method: (value) =>
+    typeof value === 'string' && HTTP_METHODS.has(value) ? value : undefined,
   route: pattern(ROUTE_PATTERN),
   statusCode: integer(100, 599),
   durationMs: duration,
@@ -71,7 +84,9 @@ const FIELD_RULES: Readonly<Record<string, Rule>> = {
 export const ALLOWED_EVENT_FIELDS: readonly string[] = Object.keys(FIELD_RULES);
 
 /** Allowlisted, validated copy of `fields` (fixed key order, unknown keys dropped). */
-export function sanitizeEventFields(fields: Readonly<Record<string, unknown>>): Record<string, unknown> {
+export function sanitizeEventFields(
+  fields: Readonly<Record<string, unknown>>,
+): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const [key, rule] of Object.entries(FIELD_RULES)) {
     if (!Object.prototype.hasOwnProperty.call(fields, key)) continue;
@@ -82,11 +97,15 @@ export function sanitizeEventFields(fields: Readonly<Record<string, unknown>>): 
 }
 
 export function safeEventName(value: unknown): string | undefined {
-  return typeof value === 'string' && EVENT_NAME_PATTERN.test(value) ? value : undefined;
+  return typeof value === 'string' && EVENT_NAME_PATTERN.test(value)
+    ? value
+    : undefined;
 }
 
 export function safeContextName(value: unknown): string | undefined {
-  return typeof value === 'string' && CONTEXT_PATTERN.test(value) ? value : undefined;
+  return typeof value === 'string' && CONTEXT_PATTERN.test(value)
+    ? value
+    : undefined;
 }
 
 export function safeJobId(value: unknown): string | undefined {
@@ -101,7 +120,10 @@ const SCRUBBERS: ReadonlyArray<readonly [RegExp, string]> = [
     /\b(password|passwd|pwd|secret|token|refresh_?token|access_?token|authorization|cookie|api[_-]?key|private_key)(\s*[=:]\s*)("[^"]*"|'[^']*'|[^\s,;&]+)/gi,
     '$1$2[redacted]',
   ],
-  [/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g, '[email]'],
+  [
+    /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g,
+    '[email]',
+  ],
   [/(?<![A-Za-z0-9])(\+84|0084|0)\d{9}(?![A-Za-z0-9])/g, '[phone]'],
   // Long opaque strings (FCM registration tokens, API keys, raw hashes).
   [/[A-Za-z0-9_:-]{40,}/g, '[opaque]'],
@@ -111,8 +133,12 @@ const SCRUBBERS: ReadonlyArray<readonly [RegExp, string]> = [
 const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g;
 
 /** Single-line, scrubbed, length-bounded text for a log message. */
-export function sanitizeLogText(value: string, maxLength = MAX_MESSAGE_LENGTH): string {
+export function sanitizeLogText(
+  value: string,
+  maxLength = MAX_MESSAGE_LENGTH,
+): string {
   let text = value.replace(CONTROL_CHARACTERS, ' ');
-  for (const [re, replacement] of SCRUBBERS) text = text.replace(re, replacement);
+  for (const [re, replacement] of SCRUBBERS)
+    text = text.replace(re, replacement);
   return text.length > maxLength ? `${text.slice(0, maxLength - 1)}…` : text;
 }

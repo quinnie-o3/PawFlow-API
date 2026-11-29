@@ -43,7 +43,9 @@ export class AdminPetTypesController {
   @ApiOkResponse({ description: 'Pet types returned successfully.' })
   @ApiBadRequestResponse({ description: 'Status filter is invalid.' })
   @ApiUnauthorizedResponse({ description: 'Authentication is required.' })
-  @ApiForbiddenResponse({ description: 'Only administrators can access pet types.' })
+  @ApiForbiddenResponse({
+    description: 'Only administrators can access pet types.',
+  })
   getPetTypes(@Query() query: AdminMasterDataQueryDto) {
     return this.adminMasterDataService.getPetTypes(query);
   }
@@ -53,7 +55,9 @@ export class AdminPetTypesController {
   @ApiOkResponse({ description: 'Pet type returned successfully.' })
   @ApiBadRequestResponse({ description: 'Pet type ID is invalid.' })
   @ApiUnauthorizedResponse({ description: 'Authentication is required.' })
-  @ApiForbiddenResponse({ description: 'Only administrators can access pet types.' })
+  @ApiForbiddenResponse({
+    description: 'Only administrators can access pet types.',
+  })
   @ApiNotFoundResponse({ description: 'Pet type was not found.' })
   getPetTypeById(@Param('id', ParseBigIntIdPipe) petTypeId: string) {
     return this.adminMasterDataService.getPetTypeById(petTypeId);
@@ -64,7 +68,9 @@ export class AdminPetTypesController {
   @ApiCreatedResponse({ description: 'Pet type created successfully.' })
   @ApiBadRequestResponse({ description: 'Request data is invalid.' })
   @ApiUnauthorizedResponse({ description: 'Authentication is required.' })
-  @ApiForbiddenResponse({ description: 'Only administrators can create pet types.' })
+  @ApiForbiddenResponse({
+    description: 'Only administrators can create pet types.',
+  })
   @ApiConflictResponse({ description: 'Pet type name already exists.' })
   createPetType(
     @CurrentUser() admin: AuthenticatedUser,
@@ -76,9 +82,13 @@ export class AdminPetTypesController {
   @Patch(':id')
   @ApiOperation({ summary: 'Update a pet type name' })
   @ApiOkResponse({ description: 'Pet type updated successfully.' })
-  @ApiBadRequestResponse({ description: 'Pet type ID or request data is invalid.' })
+  @ApiBadRequestResponse({
+    description: 'Pet type ID or request data is invalid.',
+  })
   @ApiUnauthorizedResponse({ description: 'Authentication is required.' })
-  @ApiForbiddenResponse({ description: 'Only administrators can update pet types.' })
+  @ApiForbiddenResponse({
+    description: 'Only administrators can update pet types.',
+  })
   @ApiNotFoundResponse({ description: 'Pet type was not found.' })
   @ApiConflictResponse({ description: 'Pet type name already exists.' })
   updatePetType(
@@ -86,11 +96,7 @@ export class AdminPetTypesController {
     @Param('id', ParseBigIntIdPipe) petTypeId: string,
     @Body() dto: UpdateAdminPetTypeDto,
   ) {
-    return this.adminMasterDataService.updatePetType(
-      admin.id,
-      petTypeId,
-      dto,
-    );
+    return this.adminMasterDataService.updatePetType(admin.id, petTypeId, dto);
   }
 
   @Patch(':id/activate')
@@ -98,9 +104,13 @@ export class AdminPetTypesController {
   @ApiOkResponse({ description: 'Pet type activated successfully.' })
   @ApiBadRequestResponse({ description: 'Pet type ID is invalid.' })
   @ApiUnauthorizedResponse({ description: 'Authentication is required.' })
-  @ApiForbiddenResponse({ description: 'Only administrators can activate pet types.' })
+  @ApiForbiddenResponse({
+    description: 'Only administrators can activate pet types.',
+  })
   @ApiNotFoundResponse({ description: 'Pet type was not found.' })
-  @ApiConflictResponse({ description: 'Only INACTIVE pet types can be activated.' })
+  @ApiConflictResponse({
+    description: 'Only INACTIVE pet types can be activated.',
+  })
   activatePetType(
     @CurrentUser() admin: AuthenticatedUser,
     @Param('id', ParseBigIntIdPipe) petTypeId: string,
@@ -113,9 +123,13 @@ export class AdminPetTypesController {
   @ApiOkResponse({ description: 'Pet type deactivated successfully.' })
   @ApiBadRequestResponse({ description: 'Pet type ID is invalid.' })
   @ApiUnauthorizedResponse({ description: 'Authentication is required.' })
-  @ApiForbiddenResponse({ description: 'Only administrators can deactivate pet types.' })
+  @ApiForbiddenResponse({
+    description: 'Only administrators can deactivate pet types.',
+  })
   @ApiNotFoundResponse({ description: 'Pet type was not found.' })
-  @ApiConflictResponse({ description: 'Only ACTIVE pet types can be deactivated.' })
+  @ApiConflictResponse({
+    description: 'Only ACTIVE pet types can be deactivated.',
+  })
   deactivatePetType(
     @CurrentUser() admin: AuthenticatedUser,
     @Param('id', ParseBigIntIdPipe) petTypeId: string,

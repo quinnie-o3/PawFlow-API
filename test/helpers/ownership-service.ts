@@ -13,7 +13,10 @@ type FindOne = (options: unknown) => Promise<unknown>;
  * repositories' `findOne` are needed; omitted ones resolve to "not found".
  */
 export function createOwnershipService(
-  repositories: { provider?: { findOne: FindOne }; staff?: { findOne: FindOne } } = {},
+  repositories: {
+    provider?: { findOne: FindOne };
+    staff?: { findOne: FindOne };
+  } = {},
 ): OwnershipService {
   const missing = { findOne: () => Promise.resolve(null) };
   const getRepository = (entity: unknown) => {

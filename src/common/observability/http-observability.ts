@@ -47,7 +47,11 @@ export function requestContextOf(request: unknown): RequestContext | undefined {
  * - emits exactly one completion event per request when the response
  *   finishes (or `http.request.aborted` when the client disconnects first).
  */
-export function requestContextMiddleware(req: Request, res: Response, next: NextFunction): void {
+export function requestContextMiddleware(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): void {
   const context: RequestContext = {
     requestId: resolveRequestId(req.headers['x-request-id']),
     startedAt: process.hrtime.bigint(),
@@ -76,21 +80,34 @@ export function requestContextMiddleware(req: Request, res: Response, next: Next
  */
 export function routeTemplate(req: Request): string {
   const path: unknown = (req.route as { path?: unknown } | undefined)?.path;
-  return typeof path === 'string' && !path.includes('*') ? `${req.baseUrl ?? ''}${path}` : '/(unmatched)';
+  return typeof path === 'string' && !path.includes('*')
+    ? `${req.baseUrl ?? ''}${path}`
+    : '/(unmatched)';
 }
 
 /** The API root answers readiness probes (QA, load balancers): successful hits are logged at debug. */
 const HEALTH_ROUTES = new Set(['/api', '/api/']);
 
-function completionLevel(req: Request, statusCode: number, route: string, aborted: boolean): EventLevel {
+function completionLevel(
+  req: Request,
+  statusCode: number,
+  route: string,
+  aborted: boolean,
+): EventLevel {
   if (statusCode >= 500) return 'error';
   if (aborted || statusCode >= 400) return 'warn';
   return req.method === 'GET' && HEALTH_ROUTES.has(route) ? 'debug' : 'info';
 }
 
-function logCompletion(req: Request, res: Response, context: RequestContext, aborted: boolean): void {
+function logCompletion(
+  req: Request,
+  res: Response,
+  context: RequestContext,
+  aborted: boolean,
+): void {
   try {
-    const durationMs = Number(process.hrtime.bigint() - context.startedAt) / 1e6;
+    const durationMs =
+      Number(process.hrtime.bigint() - context.startedAt) / 1e6;
     const route = routeTemplate(req);
     const statusCode = res.statusCode;
     const method = req.method;
@@ -117,26 +134,36 @@ function logCompletion(req: Request, res: Response, context: RequestContext, abo
 }
 
 /** Records safe diagnostics of a failure on the request context (no messages, no stacks). */
-export function annotateRequestFailure(request: unknown, exception: unknown): void {
+export function annotateRequestFailure(
+  request: unknown,
+  exception: unknown,
+): void {
   const context = requestContextOf(request);
   if (!context) return;
 
   if (exception instanceof HttpException) {
     const body = exception.getResponse();
     const code =
-      typeof body === 'object' && body !== null ? (body as { code?: unknown }).code : undefined;
-    if (typeof code === 'string' && ERROR_CODE_PATTERN.test(code)) context.errorCode = code;
+      typeof body === 'object' && body !== null
+        ? (body as { code?: unknown }).code
+        : undefined;
+    if (typeof code === 'string' && ERROR_CODE_PATTERN.test(code))
+      context.errorCode = code;
     return;
   }
 
   if (typeof exception === 'object' && exception !== null) {
     const name = (exception as { name?: unknown }).name;
-    context.errorName = typeof name === 'string' && ERROR_NAME_PATTERN.test(name) ? name : 'Error';
+    context.errorName =
+      typeof name === 'string' && ERROR_NAME_PATTERN.test(name)
+        ? name
+        : 'Error';
     // PostgreSQL SQLSTATE (TypeORM copies it onto QueryFailedError); the message and
     // `detail` are never read: they can contain row values such as e-mail addresses.
     const e = exception as { code?: unknown; driverError?: { code?: unknown } };
     const dbCode = typeof e.code === 'string' ? e.code : e.driverError?.code;
-    if (typeof dbCode === 'string' && DB_CODE_PATTERN.test(dbCode)) context.dbCode = dbCode;
+    if (typeof dbCode === 'string' && DB_CODE_PATTERN.test(dbCode))
+      context.dbCode = dbCode;
   } else {
     context.errorName = 'NonErrorThrown';
   }
@@ -148,9 +175,13 @@ export function annotateRequestFailure(request: unknown, exception: unknown): vo
  * rate-limit store unavailable). Used by the global filter (P3-BE11: 429s
  * from the API-wide limits occur on every controller) and RetryAfterFilter.
  */
-export function applyRetryAfterHeader(host: ArgumentsHost, exception: unknown): void {
+export function applyRetryAfterHeader(
+  host: ArgumentsHost,
+  exception: unknown,
+): void {
   try {
-    if (host.getType() !== 'http' || !(exception instanceof HttpException)) return;
+    if (host.getType() !== 'http' || !(exception instanceof HttpException))
+      return;
     const body = exception.getResponse();
     const seconds =
       typeof body === 'object' && body !== null && 'retryAfterSeconds' in body
@@ -158,16 +189,21 @@ export function applyRetryAfterHeader(host: ArgumentsHost, exception: unknown): 
         : NaN;
     if (!Number.isInteger(seconds) || seconds <= 0) return;
     const response = host.switchToHttp().getResponse<Response>();
-    if (!response.headersSent) response.setHeader('Retry-After', String(seconds));
+    if (!response.headersSent)
+      response.setHeader('Retry-After', String(seconds));
   } catch {
     // Never let a header helper break error rendering.
   }
 }
 
 /** annotateRequestFailure for an exception-filter host; best effort, never throws. */
-export function annotateHostFailure(host: ArgumentsHost, exception: unknown): void {
+export function annotateHostFailure(
+  host: ArgumentsHost,
+  exception: unknown,
+): void {
   try {
-    if (host.getType() === 'http') annotateRequestFailure(host.switchToHttp().getRequest(), exception);
+    if (host.getType() === 'http')
+      annotateRequestFailure(host.switchToHttp().getRequest(), exception);
   } catch {
     // Observability must never break error rendering.
   }
@@ -191,12 +227,20 @@ export class ObservabilityExceptionFilter extends BaseExceptionFilter {
     super.catch(exception, host);
   }
 
-  override handleUnknownError(exception: unknown, host: ArgumentsHost, applicationRef: HttpServer): void {
+  override handleUnknownError(
+    exception: unknown,
+    host: ArgumentsHost,
+    applicationRef: HttpServer,
+  ): void {
     const body = this.isHttpError(exception)
       ? { statusCode: exception.statusCode, message: exception.message }
-      : { statusCode: HttpStatus.INTERNAL_SERVER_ERROR, message: 'Internal server error' };
+      : {
+          statusCode: HttpStatus.INTERNAL_SERVER_ERROR,
+          message: 'Internal server error',
+        };
     const response: unknown = host.getArgByIndex(1);
-    if (!applicationRef.isHeadersSent(response)) applicationRef.reply(response, body, body.statusCode);
+    if (!applicationRef.isHeadersSent(response))
+      applicationRef.reply(response, body, body.statusCode);
     else applicationRef.end(response);
   }
 }
@@ -208,5 +252,7 @@ export class ObservabilityExceptionFilter extends BaseExceptionFilter {
  */
 export function applyHttpObservability(app: INestApplication): void {
   app.use(requestContextMiddleware);
-  app.useGlobalFilters(new ObservabilityExceptionFilter(app.get(HttpAdapterHost).httpAdapter));
+  app.useGlobalFilters(
+    new ObservabilityExceptionFilter(app.get(HttpAdapterHost).httpAdapter),
+  );
 }

@@ -38,7 +38,8 @@ export const PUSH_REVOCATION_REASONS = [
 ] as const;
 export type PushRevocationReason = (typeof PUSH_REVOCATION_REASONS)[number];
 
-export type RegistrationResult = 'CREATED' | 'REFRESHED' | 'ROTATED' | 'TRANSFERRED';
+export type RegistrationResult =
+  'CREATED' | 'REFRESHED' | 'ROTATED' | 'TRANSFERRED';
 
 /** Days without a re-registration after which a device is not send-eligible (FCM's own default staleness is ~1 month). */
 export const DEFAULT_PUSH_STALE_DAYS = 30;

@@ -10,7 +10,12 @@ import { IsBoolean, IsDefined } from 'class-validator';
  * access token.
  */
 export class UpdateNotificationPreferencesDto {
-  @ApiProperty({ type: Boolean, example: true, description: 'true = opt in to push notifications, false = opt out. The inbox is unaffected either way.' })
+  @ApiProperty({
+    type: Boolean,
+    example: true,
+    description:
+      'true = opt in to push notifications, false = opt out. The inbox is unaffected either way.',
+  })
   @IsDefined()
   @IsBoolean()
   pushEnabled!: boolean;
@@ -20,20 +25,33 @@ export const NOTIFICATION_PREFERENCES_SCHEMA: SchemaObject = {
   type: 'object',
   required: ['pushEnabled', 'pushEnabledAt', 'pushAvailable', 'updatedAt'],
   properties: {
-    pushEnabled: { type: 'boolean', example: false, description: 'Stored consent. Default false (no stored preference = opted out).' },
+    pushEnabled: {
+      type: 'boolean',
+      example: false,
+      description:
+        'Stored consent. Default false (no stored preference = opted out).',
+    },
     pushEnabledAt: {
       type: 'string',
       format: 'date-time',
       nullable: true,
       example: null,
-      description: 'Start of the current continuous opt-in period (server time); null while opted out. Notifications created before it are never pushed.',
+      description:
+        'Start of the current continuous opt-in period (server time); null while opted out. Notifications created before it are never pushed.',
     },
     pushAvailable: {
       type: 'boolean',
       example: false,
-      description: 'Whether this environment currently delivers real push notifications. Informational, independent of the stored preference.',
+      description:
+        'Whether this environment currently delivers real push notifications. Informational, independent of the stored preference.',
     },
-    updatedAt: { type: 'string', format: 'date-time', nullable: true, example: null, description: 'Last actual change; null if never changed.' },
+    updatedAt: {
+      type: 'string',
+      format: 'date-time',
+      nullable: true,
+      example: null,
+      description: 'Last actual change; null if never changed.',
+    },
   },
 };
 

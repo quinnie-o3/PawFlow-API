@@ -4,7 +4,10 @@ import { type DataSource, type EntityManager, IsNull, LessThan } from 'typeorm';
 import { User } from '../users/entities/user.entity';
 
 import { generateRefreshToken, hashRefreshToken } from './auth-session.util';
-import { AuthUserToken, type UserTokenPurpose } from './entities/auth-user-token.entity';
+import {
+  AuthUserToken,
+  type UserTokenPurpose,
+} from './entities/auth-user-token.entity';
 
 /**
  * P3-BE02 one-time tokens (password reset, e-mail verification).
@@ -28,22 +31,41 @@ export const DEFAULT_USER_TOKEN_COOLDOWN_SECONDS = 60;
 /** Consumed / revoked / expired tokens of a user older than this are pruned on the next issuance. */
 export const USER_TOKEN_RETENTION_DAYS = 7;
 
-function positiveSeconds(config: ConfigService, key: string, fallback: number): number {
+function positiveSeconds(
+  config: ConfigService,
+  key: string,
+  fallback: number,
+): number {
   const value = Number(config.get<string>(key) ?? fallback);
 
   return Number.isInteger(value) && value > 0 ? value : fallback;
 }
 
-function nonNegativeSeconds(config: ConfigService, key: string, fallback: number): number {
+function nonNegativeSeconds(
+  config: ConfigService,
+  key: string,
+  fallback: number,
+): number {
   const value = Number(config.get<string>(key) ?? fallback);
 
   return Number.isInteger(value) && value >= 0 ? value : fallback;
 }
 
-export function userTokenTtlSeconds(config: ConfigService, purpose: UserTokenPurpose): number {
+export function userTokenTtlSeconds(
+  config: ConfigService,
+  purpose: UserTokenPurpose,
+): number {
   return purpose === 'PASSWORD_RESET'
-    ? positiveSeconds(config, 'PASSWORD_RESET_TOKEN_TTL_SECONDS', DEFAULT_PASSWORD_RESET_TTL_SECONDS)
-    : positiveSeconds(config, 'EMAIL_VERIFICATION_TOKEN_TTL_SECONDS', DEFAULT_EMAIL_VERIFICATION_TTL_SECONDS);
+    ? positiveSeconds(
+        config,
+        'PASSWORD_RESET_TOKEN_TTL_SECONDS',
+        DEFAULT_PASSWORD_RESET_TTL_SECONDS,
+      )
+    : positiveSeconds(
+        config,
+        'EMAIL_VERIFICATION_TOKEN_TTL_SECONDS',
+        DEFAULT_EMAIL_VERIFICATION_TTL_SECONDS,
+      );
 }
 
 /**
@@ -54,11 +76,19 @@ export function userTokenTtlSeconds(config: ConfigService, purpose: UserTokenPur
 export const DEFAULT_RECOVERY_MIN_RESPONSE_MS = 250;
 
 export function recoveryMinResponseMs(config: ConfigService): number {
-  return nonNegativeSeconds(config, 'AUTH_RECOVERY_MIN_RESPONSE_MS', DEFAULT_RECOVERY_MIN_RESPONSE_MS);
+  return nonNegativeSeconds(
+    config,
+    'AUTH_RECOVERY_MIN_RESPONSE_MS',
+    DEFAULT_RECOVERY_MIN_RESPONSE_MS,
+  );
 }
 
 export function userTokenCooldownSeconds(config: ConfigService): number {
-  return nonNegativeSeconds(config, 'AUTH_EMAIL_COOLDOWN_SECONDS', DEFAULT_USER_TOKEN_COOLDOWN_SECONDS);
+  return nonNegativeSeconds(
+    config,
+    'AUTH_EMAIL_COOLDOWN_SECONDS',
+    DEFAULT_USER_TOKEN_COOLDOWN_SECONDS,
+  );
 }
 
 export const generateUserToken = generateRefreshToken;
@@ -66,7 +96,10 @@ export const hashUserToken = hashRefreshToken;
 
 export type UserTokenState = 'USABLE' | 'CONSUMED' | 'REVOKED' | 'EXPIRED';
 
-export function userTokenState(token: AuthUserToken, now: Date): UserTokenState {
+export function userTokenState(
+  token: AuthUserToken,
+  now: Date,
+): UserTokenState {
   if (token.consumedAt) return 'CONSUMED';
   if (token.revokedAt) return 'REVOKED';
   if (token.expiresAt <= now) return 'EXPIRED';
@@ -109,10 +142,15 @@ export async function revokeUndeliveredUserToken(
   now: Date = new Date(),
 ): Promise<boolean> {
   return dataSource.transaction(async (manager) => {
-    await manager.getRepository(User).findOne({ where: { id: userId }, lock: { mode: 'pessimistic_write' } });
+    await manager
+      .getRepository(User)
+      .findOne({ where: { id: userId }, lock: { mode: 'pessimistic_write' } });
     const result = await manager
       .getRepository(AuthUserToken)
-      .update({ userId, tokenHash, consumedAt: IsNull(), revokedAt: IsNull() }, { revokedAt: now });
+      .update(
+        { userId, tokenHash, consumedAt: IsNull(), revokedAt: IsNull() },
+        { revokedAt: now },
+      );
 
     return (result.affected ?? 0) > 0;
   });
@@ -145,7 +183,12 @@ export async function issueUserToken(
     const elapsedMs = now.getTime() - current.createdAt.getTime();
 
     if (elapsedMs < cooldownSeconds * 1000) {
-      return { kind: 'cooldown', retryAfterSeconds: Math.ceil((cooldownSeconds * 1000 - elapsedMs) / 1000) };
+      return {
+        kind: 'cooldown',
+        retryAfterSeconds: Math.ceil(
+          (cooldownSeconds * 1000 - elapsedMs) / 1000,
+        ),
+      };
     }
   }
 
@@ -153,7 +196,9 @@ export async function issueUserToken(
   await repository.delete({
     userId,
     purpose,
-    createdAt: LessThan(new Date(now.getTime() - USER_TOKEN_RETENTION_DAYS * 86_400_000)),
+    createdAt: LessThan(
+      new Date(now.getTime() - USER_TOKEN_RETENTION_DAYS * 86_400_000),
+    ),
   });
 
   const token = generateUserToken();

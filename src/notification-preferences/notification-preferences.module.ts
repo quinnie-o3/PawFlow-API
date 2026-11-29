@@ -13,7 +13,11 @@ import { NotificationPreferencesService } from './notification-preferences.servi
  * not filtered by preferences yet.
  */
 @Module({
-  imports: [ConfigModule, TypeOrmModule.forFeature([NotificationPreference]), AuthModule],
+  imports: [
+    ConfigModule,
+    TypeOrmModule.forFeature([NotificationPreference]),
+    AuthModule,
+  ],
   controllers: [NotificationPreferencesController],
   providers: [NotificationPreferencesService],
   exports: [NotificationPreferencesService],

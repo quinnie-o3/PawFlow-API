@@ -54,10 +54,7 @@ import {
 } from '../review-response-text';
 
 @Entity({ name: 'reviews' })
-@Check(
-  'chk_reviews_rating',
-  `"rating" BETWEEN 1 AND 5`,
-)
+@Check('chk_reviews_rating', `"rating" BETWEEN 1 AND 5`)
 // P3-BE08 (migration 1797500000000). See that migration for the semantics.
 @Check('chk_reviews_response_consistency', REVIEW_RESPONSE_CONSISTENCY_CHECK)
 @Check('chk_reviews_response_text', REVIEW_RESPONSE_TEXT_CHECK)

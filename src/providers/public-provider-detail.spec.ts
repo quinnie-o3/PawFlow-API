@@ -173,10 +173,12 @@ describe('PublicProvidersService.getPublicProviderById', () => {
       limit: 20,
       sort: 'newest',
     } as PublicProviderSearchQueryDto);
-    const searchSql = capture.rows().sql;
+    const { sql: searchSql, params: searchParams } = capture.rows();
+    // The id is bound right after the search's own (visibility) parameters.
+    const idPlaceholder = `$${searchParams.length + 1}`;
 
     expect(detailSql).toBe(
-      `${searchSql.split(' ORDER BY ')[0]} AND "provider"."id" = $3`,
+      `${searchSql.split(' ORDER BY ')[0]} AND "provider"."id" = ${idPlaceholder}`,
     );
   });
 });

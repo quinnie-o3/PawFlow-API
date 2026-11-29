@@ -118,7 +118,7 @@ export class AdminActivityLogService {
 
     return {
       items: activityLogs.map((activityLog) =>
-        this.toSafeResponse(activityLog),
+        this.toSafeActivityLogResponse(activityLog),
       ),
       pagination: {
         limit: query.limit,
@@ -148,10 +148,10 @@ export class AdminActivityLogService {
       throw new NotFoundException('Admin activity log not found');
     }
 
-    return this.toSafeResponse(activityLog);
+    return this.toSafeActivityLogResponse(activityLog);
   }
 
-  private toSafeResponse(activityLog: AdminActivityLog) {
+  private toSafeActivityLogResponse(activityLog: AdminActivityLog) {
     return {
       id: activityLog.id,
       adminUserId: activityLog.adminUserId,

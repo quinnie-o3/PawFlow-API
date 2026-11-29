@@ -12,11 +12,7 @@ import { PublicProvidersService } from './public-providers.service';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([
-      Provider,
-      ProviderStaff,
-      ProviderWorkingHour,
-    ]),
+    TypeOrmModule.forFeature([Provider, ProviderStaff, ProviderWorkingHour]),
     AuthModule,
   ],
   controllers: [ProvidersController, PublicProvidersController],
