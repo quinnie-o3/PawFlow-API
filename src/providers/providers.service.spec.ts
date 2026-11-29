@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import type { DataSource, Repository } from 'typeorm';
 
+import { createOwnershipService } from '../../test/helpers/ownership-service';
 import { Booking } from '../bookings/entities/booking.entity';
 
 import { ProviderStaff } from './entities/provider-staff.entity';
@@ -69,6 +70,7 @@ describe('ProvidersService working-hour time ranges', () => {
       {} as Repository<ProviderStaff>,
       workingHoursRepository as unknown as Repository<ProviderWorkingHour>,
       dataSource as unknown as DataSource,
+      createOwnershipService({ provider: providersRepository }),
     );
   });
 

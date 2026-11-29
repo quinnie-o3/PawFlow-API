@@ -133,11 +133,13 @@ describe('Provider lifecycle policy (C-02)', () => {
 
       it('working hours: create, update and deactivate', async () => {
         const workingHoursRepository = { findOne: jest.fn(), save: jest.fn() };
+        const providersRepository = { findOne: jest.fn().mockResolvedValue(provider) };
         const providers = new ProvidersService(
-          { findOne: jest.fn().mockResolvedValue(provider) } as unknown as Repository<Provider>,
+          providersRepository as unknown as Repository<Provider>,
           {} as Repository<ProviderStaff>,
           workingHoursRepository as unknown as Repository<ProviderWorkingHour>,
           {} as DataSource,
+          createOwnershipService({ provider: providersRepository }),
         );
 
         await expect(
@@ -175,6 +177,7 @@ describe('Provider lifecycle policy (C-02)', () => {
           {} as Repository<ProviderStaff>,
           {} as Repository<ProviderWorkingHour>,
           {} as DataSource,
+          createOwnershipService({ provider: providersRepository }),
         ),
       };
     };

@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import type { DataSource, Repository } from 'typeorm';
 
+import { createOwnershipService } from '../../test/helpers/ownership-service';
 import { findOverlappingWorkingInterval } from '../availability/slot-eligibility';
 import { Booking } from '../bookings/entities/booking.entity';
 import { ProviderStaff } from './entities/provider-staff.entity';
@@ -103,8 +104,9 @@ function createHarness(approvalStatus: Provider['approvalStatus'] = 'APPROVED') 
     },
   };
   const providers = {
-    findOne: (options: { lock?: { mode: string } }) => {
-      events.push(options.lock ? `provider:${options.lock.mode}` : 'provider:read');
+    findOne: (options: unknown) => {
+      const { lock } = options as { lock?: { mode: string } };
+      events.push(lock ? `provider:${lock.mode}` : 'provider:read');
       return Promise.resolve(provider);
     },
   };
@@ -144,6 +146,7 @@ function createHarness(approvalStatus: Provider['approvalStatus'] = 'APPROVED') 
       {} as Repository<ProviderStaff>,
       workingHours as unknown as Repository<ProviderWorkingHour>,
       dataSource as unknown as DataSource,
+      createOwnershipService({ provider: providers }),
     ),
   };
 }

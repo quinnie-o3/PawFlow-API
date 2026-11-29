@@ -1,6 +1,7 @@
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import type { DataSource } from 'typeorm';
 
+import { OwnershipService } from '../auth/authorization/ownership.service';
 import { Booking } from '../bookings/entities/booking.entity';
 import { Provider } from '../providers/entities/provider.entity';
 import { Payment } from './entities/payment.entity';
@@ -17,6 +18,9 @@ describe('PaymentsService.upsertProviderPayment', () => {
     create: jest.Mock;
     save: jest.Mock;
   };
+  let providersRepository: { findOne: jest.Mock };
+  let manager: { getRepository: jest.Mock };
+  let ownershipService: OwnershipService;
   let service: PaymentsService;
 
   beforeEach(() => {
@@ -40,24 +44,33 @@ describe('PaymentsService.upsertProviderPayment', () => {
       save: jest.fn((value: Payment) => Promise.resolve(value)),
     };
 
+    providersRepository = { findOne: jest.fn().mockResolvedValue(provider) };
+
     const repositories = new Map<unknown, unknown>([
-      [Provider, { findOne: jest.fn().mockResolvedValue(provider) }],
+      [Provider, providersRepository],
       [
         Booking,
         { createQueryBuilder: jest.fn().mockReturnValue(bookingQueryBuilder) },
       ],
       [Payment, paymentsRepository],
     ]);
-    const manager = {
+    manager = {
       getRepository: jest.fn((entity: unknown) => repositories.get(entity)),
     };
     const dataSource = {
+      manager,
       transaction: jest.fn((work: (m: typeof manager) => unknown) =>
         work(manager),
       ),
     };
 
-    service = new PaymentsService(dataSource as unknown as DataSource);
+    ownershipService = new OwnershipService(
+      dataSource as unknown as DataSource,
+    );
+    service = new PaymentsService(
+      dataSource as unknown as DataSource,
+      ownershipService,
+    );
   });
 
   describe('creating a payment', () => {
@@ -160,6 +173,32 @@ describe('PaymentsService.upsertProviderPayment', () => {
       });
 
       expect(result.amount).toBe('150000.00');
+    });
+  });
+
+  describe('provider resolution', () => {
+    it('resolves the provider through OwnershipService inside the transaction', async () => {
+      const getOwnedProvider = jest.spyOn(ownershipService, 'getOwnedProvider');
+
+      await service.upsertProviderPayment(ownerUserId, '20', {
+        paymentStatus: 'UNPAID',
+      });
+
+      expect(getOwnedProvider).toHaveBeenCalledWith(ownerUserId, manager);
+      expect(providersRepository.findOne).toHaveBeenCalledWith({
+        where: { ownerId: ownerUserId },
+      });
+    });
+
+    it('returns 404 when the caller owns no provider profile', async () => {
+      providersRepository.findOne.mockResolvedValue(null);
+
+      await expect(
+        service.upsertProviderPayment(ownerUserId, '20', {
+          paymentStatus: 'PAID',
+        }),
+      ).rejects.toThrow(new NotFoundException('Provider profile not found'));
+      expect(paymentsRepository.save).not.toHaveBeenCalled();
     });
   });
 

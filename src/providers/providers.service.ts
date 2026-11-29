@@ -13,6 +13,7 @@ import {
   Repository,
 } from 'typeorm';
 
+import { OwnershipService } from '../auth/authorization/ownership.service';
 import type { AuthenticatedUser } from '../auth/interfaces/authenticated-user.interface';
 import {
   captureSchedulingClock,
@@ -57,6 +58,8 @@ export class ProvidersService {
     private readonly providerWorkingHoursRepository: Repository<ProviderWorkingHour>,
 
     private readonly dataSource: DataSource,
+
+    private readonly ownershipService: OwnershipService,
   ) {}
 
   async createMyProvider(
@@ -139,39 +142,15 @@ export class ProvidersService {
     }
   }
 
-  async getMyProvider(userId: string) {
-    const provider =
-      await this.providersRepository.findOne({
-        where: {
-          ownerId: userId,
-        },
-      });
-
-    if (!provider) {
-      throw new NotFoundException(
-        'Provider profile not found',
-      );
-    }
-
-    return provider;
+  getMyProvider(userId: string) {
+    return this.ownershipService.getOwnedProvider(userId);
   }
 
   async updateMyProvider(
     userId: string,
     updateProviderDto: UpdateProviderDto,
   ) {
-    const provider =
-      await this.providersRepository.findOne({
-        where: {
-          ownerId: userId,
-        },
-      });
-
-    if (!provider) {
-      throw new NotFoundException(
-        'Provider profile not found',
-      );
-    }
+    const provider = await this.getMyProvider(userId);
 
     assertProviderCanUpdateProfile(provider);
 
@@ -209,9 +188,6 @@ export class ProvidersService {
     try {
       return await this.dataSource.transaction(
         async (manager) => {
-          const providersRepository =
-            manager.getRepository(Provider);
-
           const staffRepository =
             manager.getRepository(ProviderStaff);
 
@@ -219,17 +195,10 @@ export class ProvidersService {
             manager.getRepository(User);
 
           const provider =
-            await providersRepository.findOne({
-              where: {
-                ownerId: ownerUserId,
-              },
-            });
-
-          if (!provider) {
-            throw new NotFoundException(
-              'Provider profile not found',
+            await this.ownershipService.getOwnedProvider(
+              ownerUserId,
+              manager,
             );
-          }
 
           assertProviderCanManageResources(provider);
 
@@ -363,9 +332,6 @@ export class ProvidersService {
   ) {
     return this.dataSource.transaction(
       async (manager) => {
-        const providersRepository =
-          manager.getRepository(Provider);
-
         const staffRepository =
           manager.getRepository(ProviderStaff);
 
@@ -373,17 +339,10 @@ export class ProvidersService {
           manager.getRepository(User);
 
         const provider =
-          await providersRepository.findOne({
-            where: {
-              ownerId: ownerUserId,
-            },
-          });
-
-        if (!provider) {
-          throw new NotFoundException(
-            'Provider profile not found',
+          await this.ownershipService.getOwnedProvider(
+            ownerUserId,
+            manager,
           );
-        }
 
         assertProviderCanManageResources(provider);
 
@@ -482,9 +441,6 @@ export class ProvidersService {
   ): Promise<void> {
     await this.dataSource.transaction(
       async (manager) => {
-        const providersRepository =
-          manager.getRepository(Provider);
-
         const staffRepository =
           manager.getRepository(ProviderStaff);
 
@@ -492,17 +448,10 @@ export class ProvidersService {
           manager.getRepository(User);
 
         const provider =
-          await providersRepository.findOne({
-            where: {
-              ownerId: ownerUserId,
-            },
-          });
-
-        if (!provider) {
-          throw new NotFoundException(
-            'Provider profile not found',
+          await this.ownershipService.getOwnedProvider(
+            ownerUserId,
+            manager,
           );
-        }
 
         assertProviderCanManageResources(provider);
 

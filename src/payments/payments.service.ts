@@ -5,14 +5,17 @@ import {
 } from '@nestjs/common';
 import { DataSource, QueryFailedError } from 'typeorm';
 
+import { OwnershipService } from '../auth/authorization/ownership.service';
 import { Booking } from '../bookings/entities/booking.entity';
-import { Provider } from '../providers/entities/provider.entity';
 import { UpdatePaymentDto } from './dto/update-payment.dto';
 import { Payment } from './entities/payment.entity';
 
 @Injectable()
 export class PaymentsService {
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(
+    private readonly dataSource: DataSource,
+    private readonly ownershipService: OwnershipService,
+  ) {}
 
   async upsertProviderPayment(
     ownerUserId: string,
@@ -21,17 +24,13 @@ export class PaymentsService {
   ) {
     try {
       return await this.dataSource.transaction(async (manager) => {
-        const providersRepository = manager.getRepository(Provider);
         const bookingsRepository = manager.getRepository(Booking);
         const paymentsRepository = manager.getRepository(Payment);
 
-        const provider = await providersRepository.findOne({
-          where: { ownerId: ownerUserId },
-        });
-
-        if (!provider) {
-          throw new NotFoundException('Provider profile not found');
-        }
+        const provider = await this.ownershipService.getOwnedProvider(
+          ownerUserId,
+          manager,
+        );
 
         const booking = await bookingsRepository
           .createQueryBuilder('booking')
@@ -107,20 +106,13 @@ export class PaymentsService {
     ownerUserId: string,
     bookingId: string,
   ) {
-    const providersRepository =
-      this.dataSource.getRepository(Provider);
     const bookingsRepository =
       this.dataSource.getRepository(Booking);
     const paymentsRepository =
       this.dataSource.getRepository(Payment);
 
-    const provider = await providersRepository.findOne({
-      where: { ownerId: ownerUserId },
-    });
-
-    if (!provider) {
-      throw new NotFoundException('Provider profile not found');
-    }
+    const provider =
+      await this.ownershipService.getOwnedProvider(ownerUserId);
 
     const booking = await bookingsRepository.findOne({
       where: { id: bookingId },
@@ -148,18 +140,11 @@ export class PaymentsService {
   }
 
   async getProviderPayments(ownerUserId: string) {
-    const providersRepository =
-      this.dataSource.getRepository(Provider);
     const paymentsRepository =
       this.dataSource.getRepository(Payment);
 
-    const provider = await providersRepository.findOne({
-      where: { ownerId: ownerUserId },
-    });
-
-    if (!provider) {
-      throw new NotFoundException('Provider profile not found');
-    }
+    const provider =
+      await this.ownershipService.getOwnedProvider(ownerUserId);
 
     return paymentsRepository
       .createQueryBuilder('payment')
