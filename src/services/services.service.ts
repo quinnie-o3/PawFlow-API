@@ -134,12 +134,8 @@ export class ServicesService {
     private readonly ownershipService: OwnershipService,
   ) {}
 
-  async createMyService(
-    ownerUserId: string,
-    dto: CreateServiceDto,
-  ) {
-    const provider =
-      await this.ownershipService.getOwnedProvider(ownerUserId);
+  async createMyService(ownerUserId: string, dto: CreateServiceDto) {
+    const provider = await this.ownershipService.getOwnedProvider(ownerUserId);
 
     assertProviderCanManageResources(provider);
 
@@ -180,8 +176,7 @@ export class ServicesService {
   }
 
   async getMyServices(ownerUserId: string) {
-    const provider =
-      await this.ownershipService.getOwnedProvider(ownerUserId);
+    const provider = await this.ownershipService.getOwnedProvider(ownerUserId);
 
     return this.servicesRepository.find({
       where: {
@@ -196,30 +191,23 @@ export class ServicesService {
     });
   }
 
-  async getMyServiceById(
-    ownerUserId: string,
-    serviceId: string,
-  ) {
-    const provider =
-      await this.ownershipService.getOwnedProvider(ownerUserId);
+  async getMyServiceById(ownerUserId: string, serviceId: string) {
+    const provider = await this.ownershipService.getOwnedProvider(ownerUserId);
 
     // Scoped to the caller's provider: another provider's service is
     // indistinguishable from a missing one (C-01).
-    const service =
-      await this.servicesRepository.findOne({
-        where: {
-          id: serviceId,
-          providerId: provider.id,
-        },
-        relations: {
-          category: true,
-        },
-      });
+    const service = await this.servicesRepository.findOne({
+      where: {
+        id: serviceId,
+        providerId: provider.id,
+      },
+      relations: {
+        category: true,
+      },
+    });
 
     if (!service) {
-      throw new NotFoundException(
-        'Service not found',
-      );
+      throw new NotFoundException('Service not found');
     }
 
     return service;
@@ -231,8 +219,7 @@ export class ServicesService {
     dto: UpdateServiceDto,
     now: Date = new Date(),
   ) {
-    const provider =
-      await this.ownershipService.getOwnedProvider(ownerUserId);
+    const provider = await this.ownershipService.getOwnedProvider(ownerUserId);
 
     assertProviderCanManageResources(provider);
 
@@ -242,25 +229,20 @@ export class ServicesService {
       // FOR UPDATE: slot writes and booking creation hold FOR SHARE on this
       // row while they check the duration, so the booked-slot check below
       // cannot miss a concurrent booking (P2-08A).
-      const service =
-        await servicesRepository.findOne({
-          where: {
-            id: serviceId,
-            providerId: provider.id,
-          },
-          lock: { mode: 'pessimistic_write' },
-        });
+      const service = await servicesRepository.findOne({
+        where: {
+          id: serviceId,
+          providerId: provider.id,
+        },
+        lock: { mode: 'pessimistic_write' },
+      });
 
       if (!service) {
-        throw new NotFoundException(
-          'Service not found',
-        );
+        throw new NotFoundException('Service not found');
       }
 
       if (dto.categoryId !== undefined) {
-        await this.assertActiveCategory(
-          dto.categoryId,
-        );
+        await this.assertActiveCategory(dto.categoryId);
 
         service.categoryId = dto.categoryId;
       }
@@ -283,13 +265,11 @@ export class ServicesService {
           );
         }
 
-        service.durationMinutes =
-          dto.durationMinutes;
+        service.durationMinutes = dto.durationMinutes;
       }
 
       if (dto.description !== undefined) {
-        service.description =
-          dto.description ?? null;
+        service.description = dto.description ?? null;
       }
 
       if (dto.status !== undefined) {
@@ -344,23 +324,19 @@ export class ServicesService {
     ownerUserId: string,
     serviceId: string,
   ): Promise<void> {
-    const provider =
-      await this.ownershipService.getOwnedProvider(ownerUserId);
+    const provider = await this.ownershipService.getOwnedProvider(ownerUserId);
 
     assertProviderCanManageResources(provider);
 
-    const service =
-      await this.servicesRepository.findOne({
-        where: {
-          id: serviceId,
-          providerId: provider.id,
-        },
-      });
+    const service = await this.servicesRepository.findOne({
+      where: {
+        id: serviceId,
+        providerId: provider.id,
+      },
+    });
 
     if (!service) {
-      throw new NotFoundException(
-        'Service not found',
-      );
+      throw new NotFoundException('Service not found');
     }
 
     service.status = 'INACTIVE';
@@ -368,22 +344,18 @@ export class ServicesService {
     await this.servicesRepository.save(service);
   }
 
-
   private async assertActiveCategory(
     categoryId: string,
   ): Promise<ServiceCategory> {
-    const category =
-      await this.serviceCategoriesRepository.findOne({
-        where: {
-          id: categoryId,
-          status: 'ACTIVE',
-        },
-      });
+    const category = await this.serviceCategoriesRepository.findOne({
+      where: {
+        id: categoryId,
+        status: 'ACTIVE',
+      },
+    });
 
     if (!category) {
-      throw new NotFoundException(
-        'Active service category not found',
-      );
+      throw new NotFoundException('Active service category not found');
     }
 
     return category;
@@ -503,13 +475,15 @@ export class ServicesService {
       .offset(toPageOffset(query.page, query.limit))
       .limit(query.limit);
 
-    PUBLIC_SERVICE_ORDER[query.sort].forEach(([expression, direction], index) => {
-      if (index === 0) {
-        pageBuilder.orderBy(expression, direction);
-      } else {
-        pageBuilder.addOrderBy(expression, direction);
-      }
-    });
+    PUBLIC_SERVICE_ORDER[query.sort].forEach(
+      ([expression, direction], index) => {
+        if (index === 0) {
+          pageBuilder.orderBy(expression, direction);
+        } else {
+          pageBuilder.addOrderBy(expression, direction);
+        }
+      },
+    );
 
     const [totalItems, rows] = await Promise.all([
       builder.getCount(),
@@ -551,35 +525,35 @@ export class ServicesService {
     };
   }
 
-/**
- * Explicit public projection for service discovery.
- *
- * Exposes only catalogue data and the provider's public business profile
- * (business name, address, description, rating). Internal fields such as
- * `provider.ownerId`, `provider.approvalStatus`, service status and audit
- * timestamps are omitted, as is `provider.phone`: Phase 1 has no policy
- * permitting public contact-number disclosure (same as public availability).
- */
-private toPublicServiceResponse(service: Service): PublicServiceResponse {
-  return {
-    id: service.id,
-    name: service.name,
-    description: service.description,
-    price: service.price,
-    durationMinutes: service.durationMinutes,
-    category: {
-      id: service.category.id,
-      name: service.category.name,
-      description: service.category.description,
-    },
-    provider: {
-      id: service.provider.id,
-      businessName: service.provider.businessName,
-      address: service.provider.address,
-      description: service.provider.description,
-      ratingAvg: service.provider.ratingAvg,
-      ratingCount: service.provider.ratingCount,
-    },
-  };
-}
+  /**
+   * Explicit public projection for service discovery.
+   *
+   * Exposes only catalogue data and the provider's public business profile
+   * (business name, address, description, rating). Internal fields such as
+   * `provider.ownerId`, `provider.approvalStatus`, service status and audit
+   * timestamps are omitted, as is `provider.phone`: Phase 1 has no policy
+   * permitting public contact-number disclosure (same as public availability).
+   */
+  private toPublicServiceResponse(service: Service): PublicServiceResponse {
+    return {
+      id: service.id,
+      name: service.name,
+      description: service.description,
+      price: service.price,
+      durationMinutes: service.durationMinutes,
+      category: {
+        id: service.category.id,
+        name: service.category.name,
+        description: service.category.description,
+      },
+      provider: {
+        id: service.provider.id,
+        businessName: service.provider.businessName,
+        address: service.provider.address,
+        description: service.provider.description,
+        ratingAvg: service.provider.ratingAvg,
+        ratingCount: service.provider.ratingCount,
+      },
+    };
+  }
 }
