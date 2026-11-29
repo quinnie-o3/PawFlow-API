@@ -6,10 +6,12 @@ import { DataSource } from 'typeorm';
 
 import { OwnershipService } from '../auth/authorization/ownership.service';
 import { Booking } from '../bookings/entities/booking.entity';
+import { addCalendarDays } from '../common/utils/calendar-date.util';
 import { Payment } from '../payments/entities/payment.entity';
 import { Review } from '../reviews/entities/review.entity';
 import { DashboardQueryDto } from './dto/dashboard-query.dto';
 import { DashboardDssService } from './dashboard-dss.service';
+import { roundToTwoDecimals, toSafeNumber } from './dashboard-metrics.util';
 
 type BookingStatus =
   | 'PENDING_CONFIRMATION'
@@ -82,7 +84,7 @@ export class DashboardService {
         rate:
           resolvedBookings === 0
             ? null
-            : this.roundToTwoDecimals(
+            : roundToTwoDecimals(
                 (bookingVolumeByStatus.CANCELLED / resolvedBookings) * 100,
               ),
       },
@@ -177,7 +179,7 @@ export class DashboardService {
     return rows.map((row) => ({
       serviceId: row.serviceId,
       serviceName: row.serviceName,
-      completedBookings: this.toSafeNumber(row.completedBookings),
+      completedBookings: toSafeNumber(row.completedBookings),
     }));
   }
 
@@ -215,7 +217,7 @@ export class DashboardService {
       })
       .getRawOne<{ count: string }>();
 
-    return { count: this.toSafeNumber(row?.count) };
+    return { count: toSafeNumber(row?.count) };
   }
 
   private async getRecordedRevenue(
@@ -267,14 +269,14 @@ export class DashboardService {
       })
       .getRawOne<{ count: string; average: string | null }>();
 
-    const reviewCount = this.toSafeNumber(row?.count);
+    const reviewCount = toSafeNumber(row?.count);
 
     return {
       reviewCount,
       average:
         reviewCount === 0 || row?.average === null || row?.average === undefined
           ? null
-          : this.roundToTwoDecimals(this.toSafeNumber(row.average)),
+          : roundToTwoDecimals(toSafeNumber(row.average)),
     };
   }
 
@@ -291,25 +293,8 @@ export class DashboardService {
   private getHalfOpenPeriod(from: string, to: string): DateRange {
     return {
       start: `${from}T00:00:00.000Z`,
-      endExclusive: `${this.addDays(to, 1)}T00:00:00.000Z`,
+      endExclusive: `${addCalendarDays(to, 1)}T00:00:00.000Z`,
     };
-  }
-
-  private addDays(date: string, days: number): string {
-    const value = new Date(`${date}T00:00:00.000Z`);
-    value.setUTCDate(value.getUTCDate() + days);
-
-    return value.toISOString().slice(0, 10);
-  }
-
-  private toSafeNumber(value: string | number | undefined): number {
-    const numberValue = Number(value ?? 0);
-
-    return Number.isFinite(numberValue) ? numberValue : 0;
-  }
-
-  private roundToTwoDecimals(value: number): number {
-    return Math.round((value + Number.EPSILON) * 100) / 100;
   }
 
   private formatAmount(value: string | undefined): string {

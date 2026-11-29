@@ -2,8 +2,10 @@ import { Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 
 import { Booking } from '../bookings/entities/booking.entity';
+import { addCalendarDays } from '../common/utils/calendar-date.util';
 import { Review } from '../reviews/entities/review.entity';
 import { Service } from '../services/entities/service.entity';
+import { roundToTwoDecimals, toSafeNumber } from './dashboard-metrics.util';
 import { DashboardQueryDto } from './dto/dashboard-query.dto';
 
 const PEAK_HOUR_SHARE_THRESHOLD = 0.4;
@@ -86,10 +88,10 @@ export class DashboardDssService {
       }>();
 
     return rows.flatMap((row) => {
-      const totalAcceptedBookings = this.toSafeNumber(
+      const totalAcceptedBookings = toSafeNumber(
         row.totalAcceptedBookings,
       );
-      const peakAcceptedBookings = this.toSafeNumber(
+      const peakAcceptedBookings = toSafeNumber(
         row.peakAcceptedBookings,
       );
       const share = peakAcceptedBookings / totalAcceptedBookings;
@@ -102,14 +104,14 @@ export class DashboardDssService {
         {
           code: 'PEAK_HOUR_DEMAND',
           severity: 'WARNING',
-          message: `${this.roundToTwoDecimals(share * 100)}% of accepted bookings on ${row.date} start between 17:00 and 20:00.`,
+          message: `${roundToTwoDecimals(share * 100)}% of accepted bookings on ${row.date} start between 17:00 and 20:00.`,
           recommendation:
             'Review staffing or slot availability during the identified peak period.',
           context: {
             date: row.date,
             peakAcceptedBookings,
             totalAcceptedBookings,
-            percentage: this.roundToTwoDecimals(share * 100),
+            percentage: roundToTwoDecimals(share * 100),
           },
         },
       ];
@@ -154,8 +156,8 @@ export class DashboardDssService {
       }>();
 
     return rows.flatMap((row) => {
-      const resolvedBookings = this.toSafeNumber(row.resolvedBookings);
-      const cancelledBookings = this.toSafeNumber(row.cancelledBookings);
+      const resolvedBookings = toSafeNumber(row.resolvedBookings);
+      const cancelledBookings = toSafeNumber(row.cancelledBookings);
       const rate = cancelledBookings / resolvedBookings;
 
       if (resolvedBookings === 0 || rate <= HIGH_CANCELLATION_THRESHOLD) {
@@ -166,7 +168,7 @@ export class DashboardDssService {
         {
           code: 'HIGH_SERVICE_CANCELLATION',
           severity: 'WARNING',
-          message: `${row.serviceName} had a ${this.roundToTwoDecimals(rate * 100)}% cancellation rate in ${row.month}.`,
+          message: `${row.serviceName} had a ${roundToTwoDecimals(rate * 100)}% cancellation rate in ${row.month}.`,
           recommendation:
             'Review pricing, duration, scheduling conditions, and recent feedback for this service.',
           context: {
@@ -174,7 +176,7 @@ export class DashboardDssService {
             serviceId: row.serviceId,
             cancelledBookings,
             resolvedBookings,
-            percentage: this.roundToTwoDecimals(rate * 100),
+            percentage: roundToTwoDecimals(rate * 100),
           },
         },
       ];
@@ -216,7 +218,7 @@ export class DashboardDssService {
     const countByMonthAndService = new Map(
       rows.map((row) => [
         `${row.month}:${row.serviceId}`,
-        this.toSafeNumber(row.completedBookings),
+        toSafeNumber(row.completedBookings),
       ]),
     );
     const alerts: DashboardAlert[] = [];
@@ -271,7 +273,7 @@ export class DashboardDssService {
               month,
               serviceId: service.id,
               completedBookings,
-              comparisonAverage: this.roundToTwoDecimals(otherAverage),
+              comparisonAverage: roundToTwoDecimals(otherAverage),
             },
           });
         }
@@ -311,7 +313,7 @@ export class DashboardDssService {
       recommendation: 'Consider an appropriate retention action.',
       context: {
         customerId: row.customerId,
-        completedBookings: this.toSafeNumber(row.completedBookings),
+        completedBookings: toSafeNumber(row.completedBookings),
         from,
         to,
       },
@@ -323,8 +325,8 @@ export class DashboardDssService {
     to: string,
   ): Promise<DashboardAlert[]> {
     const reviewsRepository = this.dataSource.getRepository(Review);
-    const from = this.addDays(to, -29);
-    const endExclusive = this.addDays(to, 1);
+    const from = addCalendarDays(to, -29);
+    const endExclusive = addCalendarDays(to, 1);
     const row = await reviewsRepository
       .createQueryBuilder('review')
       .innerJoin('review.booking', 'booking')
@@ -340,8 +342,8 @@ export class DashboardDssService {
       })
       .getRawOne<{ reviewCount: string; average: string | null }>();
 
-    const reviewCount = this.toSafeNumber(row?.reviewCount);
-    const average = row?.average === null ? 0 : this.toSafeNumber(row?.average);
+    const reviewCount = toSafeNumber(row?.reviewCount);
+    const average = row?.average === null ? 0 : toSafeNumber(row?.average);
 
     if (reviewCount === 0 || average >= LOW_RATING_THRESHOLD) {
       return [];
@@ -351,13 +353,13 @@ export class DashboardDssService {
       {
         code: 'LOW_RATING',
         severity: 'WARNING',
-        message: `Visible reviews averaged ${this.roundToTwoDecimals(average)} over the 30 days ending ${to}.`,
+        message: `Visible reviews averaged ${roundToTwoDecimals(average)} over the 30 days ending ${to}.`,
         recommendation: 'Review recent customer feedback.',
         context: {
           from,
           to,
           reviewCount,
-          average: this.roundToTwoDecimals(average),
+          average: roundToTwoDecimals(average),
         },
       },
     ];
@@ -387,22 +389,5 @@ export class DashboardDssService {
     const targetDay = Math.min(day, lastDayOfTargetMonth);
 
     return `${targetYear}-${String(targetMonth + 1).padStart(2, '0')}-${String(targetDay).padStart(2, '0')}`;
-  }
-
-  private addDays(date: string, days: number): string {
-    const value = new Date(`${date}T00:00:00.000Z`);
-    value.setUTCDate(value.getUTCDate() + days);
-
-    return value.toISOString().slice(0, 10);
-  }
-
-  private toSafeNumber(value: string | number | undefined): number {
-    const numberValue = Number(value ?? 0);
-
-    return Number.isFinite(numberValue) ? numberValue : 0;
-  }
-
-  private roundToTwoDecimals(value: number): number {
-    return Math.round((value + Number.EPSILON) * 100) / 100;
   }
 }
